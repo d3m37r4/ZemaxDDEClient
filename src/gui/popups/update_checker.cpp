@@ -2,8 +2,10 @@
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/theme_manager.h"
+#include "gui/update_version_util.h"
 #include "gui/notifications.h"
 #include "lib/imgui/imgui.h"
+#include "logger/logger.h"
 #include "version.h"
 #include "app/app.h"
 #include <nlohmann/json.hpp>
@@ -11,11 +13,9 @@
 #include <windows.h>
 #include <string>
 #include <format>
-#include <cstdio>
 
 namespace gui {
     namespace {
-        constexpr const wchar_t* kGitHubRepoPath = L"d3m37r4/ZemaxDDEClient";
         constexpr DWORD kHttpTimeoutMs = 10000;
         constexpr size_t kReadBufferSize = 4096;
     }
@@ -44,20 +44,17 @@ namespace gui {
         return APP_FULL_VERSION;
     }
 
-    int UpdateChecker::compareVersions(const std::string& v1, const std::string& v2) {
-        std::string s1 = v1;
-        std::string s2 = v2;
-        if (!s1.empty() && s1[0] == 'v') s1 = s1.substr(1);
-        if (!s2.empty() && s2[0] == 'v') s2 = s2.substr(1);
-
-        int m1 = 0, mi1 = 0, p1 = 0;
-        int m2 = 0, mi2 = 0, p2 = 0;
-        std::sscanf(s1.c_str(), "%d.%d.%d", &m1, &mi1, &p1);
-        std::sscanf(s2.c_str(), "%d.%d.%d", &m2, &mi2, &p2);
-
-        if (m1 != m2) return m1 - m2;
-        if (mi1 != mi2) return mi1 - mi2;
-        return p1 - p2;
+    UpdateCheckStatus UpdateChecker::getStatus() const {
+        UpdateCheckStatus status;
+        status.checking = m_isChecking;
+        status.complete = m_isCheckComplete;
+        std::lock_guard<std::mutex> lock(m_dataMutex);
+        status.hasUpdate = m_updateInfo.hasUpdate;
+        status.version = m_updateInfo.version;
+        status.releaseDate = m_updateInfo.releaseDate;
+        status.error = m_errorMessage;
+        status.info = m_infoMessage;
+        return status;
     }
 
     bool UpdateChecker::fetchLatestVersion() {
@@ -89,6 +86,18 @@ namespace gui {
         WinHttpSendRequest(hRequest, nullptr, 0, nullptr, 0, 0, 0);
         bool success = WinHttpReceiveResponse(hRequest, nullptr);
 
+        // GitHub answers errors (403 rate limit, 404 no release) with a JSON
+        // body that parses fine but carries no tag_name; without the status a
+        // failed check looked like "You are up to date".
+        DWORD statusCode = 0;
+        DWORD statusSize = sizeof(statusCode);
+        if (success) {
+            WinHttpQueryHeaders(hRequest,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX,
+                &statusCode, &statusSize, WINHTTP_NO_HEADER_INDEX);
+        }
+
         std::string response;
         if (success) {
             char buffer[kReadBufferSize];
@@ -110,26 +119,48 @@ namespace gui {
             return false;
         }
 
+        if (statusCode == 403) {
+            std::lock_guard<std::mutex> lock(m_dataMutex);
+            m_errorMessage = "GitHub API rate limit exceeded, try again later";
+            return false;
+        }
+        if (statusCode == 404) {
+            std::lock_guard<std::mutex> lock(m_dataMutex);
+            // /releases/latest answers 404 while every release is a prerelease:
+            // the channel is empty, the check itself succeeded.
+            m_infoMessage = (m_channel == app::UpdateChannel::Beta)
+                ? "No releases found on Beta channel"
+                : "No stable releases published yet";
+            return false;
+        }
+        if (statusCode != 0 && statusCode != 200) {
+            std::lock_guard<std::mutex> lock(m_dataMutex);
+            m_errorMessage = std::format("GitHub API returned HTTP {}", statusCode);
+            return false;
+        }
+
         try {
             auto json = nlohmann::json::parse(response);
 
             std::lock_guard<std::mutex> lock(m_dataMutex);
 
             if (m_channel == app::UpdateChannel::Beta) {
-                // /releases returns an array; pick the first prerelease.
+                // /releases is sorted newest-first; drafts are never listed for
+                // anonymous callers, so the first entry is the newest release
+                // of any kind (a stable release also updates a beta user).
                 if (!json.is_array() || json.empty()) {
-                    m_errorMessage = "No releases found on Beta channel";
+                    m_infoMessage = "No releases found on Beta channel";
                     return false;
                 }
                 const nlohmann::json* match = nullptr;
                 for (const auto& rel : json) {
-                    if (rel.is_object() && rel.value("prerelease", false)) {
+                    if (rel.is_object() && !rel.value("draft", false)) {
                         match = &rel;
                         break;
                     }
                 }
                 if (!match) {
-                    m_errorMessage = "No prerelease found on Beta channel";
+                    m_infoMessage = "No releases found on Beta channel";
                     return false;
                 }
                 m_updateInfo.version     = match->value("tag_name", "");
@@ -140,6 +171,10 @@ namespace gui {
                 m_updateInfo.releaseDate = json.value("published_at", "");
                 m_updateInfo.downloadUrl = json.value("html_url", "");
             }
+            if (m_updateInfo.version.empty()) {
+                m_errorMessage = "Malformed GitHub response";
+                return false;
+            }
             return true;
         } catch (...) {
             std::lock_guard<std::mutex> lock(m_dataMutex);
@@ -148,14 +183,22 @@ namespace gui {
         }
     }
 
-    void UpdateChecker::checkForUpdates() {
+    void UpdateChecker::checkForUpdates(bool manual) {
+        // A check in flight owns the worker thread; joining here would freeze
+        // the UI for up to the network timeout on a repeated click.
+        if (m_isChecking) return;
         joinThread();
 
+        m_lastCheckManual = manual;
         m_isChecking = true;
         m_isCheckComplete = false;
         m_reportedThisCheck = false;
-        m_errorMessage.clear();
-        m_updateInfo = {};
+        {
+            std::lock_guard<std::mutex> lock(m_dataMutex);
+            m_errorMessage.clear();
+            m_infoMessage.clear();
+            m_updateInfo = {};
+        }
 
         m_workerThread = std::thread([this]() {
             workerThread();
@@ -167,8 +210,8 @@ namespace gui {
         {
             std::lock_guard<std::mutex> lock(m_dataMutex);
             if (found) {
-                int cmp = compareVersions(getCurrentVersion(), m_updateInfo.version);
-                m_updateInfo.hasUpdate = (cmp < 0);
+                m_updateInfo.hasUpdate =
+                    updates::compareVersions(getCurrentVersion(), m_updateInfo.version) < 0;
             } else {
                 m_updateInfo.hasUpdate = false;
             }
@@ -185,17 +228,32 @@ namespace gui {
             m_reportedThisCheck = true;
             UpdateInfo info;
             std::string err;
+            std::string note;
             {
                 std::lock_guard<std::mutex> lock(m_dataMutex);
                 info = m_updateInfo;
                 err = m_errorMessage;
+                note = m_infoMessage;
             }
-            if (!err.empty()) {
-                notify::error("Update check failed: " + err);
-            } else if (info.hasUpdate) {
+            // The auto-check reports only actionable news: "up to date" and
+            // transient network errors would repeat on every launch.
+            if (info.hasUpdate) {
                 notify::info(std::format("Update available: {}", info.version));
-            } else {
-                notify::success("You are up to date");
+            } else if (m_lastCheckManual) {
+                if (!err.empty()) {
+                    notify::error("Update check failed: " + err);
+                } else if (!note.empty()) {
+                    notify::info(note);
+                } else {
+                    notify::success("You are up to date");
+                }
+            }
+            if (m_logger) {
+                const std::string outcome = !err.empty() ? "failed: " + err
+                    : !note.empty() ? note
+                    : info.hasUpdate ? "update available: " + info.version
+                    : "up to date";
+                m_logger->addLog("[UPDATE] Check " + outcome);
             }
         }
 
@@ -226,22 +284,28 @@ namespace gui {
 
         ImGui::Spacing();
 
-        if (!m_isCheckComplete) {
+        if (m_isChecking) {
+            ImGui::TextUnformatted("Checking for updates...");
+        } else if (!m_isCheckComplete) {
             ImGui::TextUnformatted("Click the button below to check for updates.");
         } else {
             // Take a consistent snapshot so the UI never reads a half-updated struct
             // that the network worker thread may still be writing.
             UpdateInfo info;
             std::string errMsg;
+            std::string noteMsg;
             {
                 std::lock_guard<std::mutex> lock(m_dataMutex);
                 info = m_updateInfo;
                 errMsg = m_errorMessage;
+                noteMsg = m_infoMessage;
             }
 
             const auto& sem = m_themeManager->semantic();
             if (!errMsg.empty()) {
                 ImGui::TextColored(sem.danger, "Error: %s", errMsg.c_str());
+            } else if (!noteMsg.empty()) {
+                ImGui::TextColored(sem.muted, "%s", noteMsg.c_str());
             } else if (info.hasUpdate) {
                 ImGui::TextColored(sem.success, "New version available: %s", info.version.c_str());
                 ImGui::TextUnformatted(std::format("Released: {}", info.releaseDate).c_str());
@@ -294,6 +358,7 @@ namespace gui {
                 m_isCheckComplete = false;
                 m_updateInfo.hasUpdate = false;
                 m_errorMessage.clear();
+                m_infoMessage.clear();
             }
         }
 

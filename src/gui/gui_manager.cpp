@@ -118,6 +118,7 @@ namespace {
     m_preferencesDialog->setThemeManager(&m_graphics.getThemeManager());
     m_settingsManager->setUpdateChecker(m_updateChecker.get());
     m_settingsManager->setLogger(&m_logger);
+    m_updateChecker->setLogger(&m_logger);
     m_settingsManager->setMapService(m_irregularityMapService.get());
 
     // GetRefresh reported a model Zemax cannot update: the calculation was not

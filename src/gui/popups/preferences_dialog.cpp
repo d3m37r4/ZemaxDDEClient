@@ -11,6 +11,7 @@
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/popups/reset_confirm_dialog.h"
+#include "gui/popups/update_checker.h"
 #include "gui/settings_manager.h"
 #include "gui/theme_manager.h"
 #include "gui/notifications.h"
@@ -569,7 +570,7 @@ namespace gui {
 
     void PreferencesDialog::renderSectionUpdates() {
         ImGuiUtils::SectionHeader("Updates",
-            "Applied on Save; the channel takes effect on the next check.");
+            "Applied on Save; \"Check for updates now\" uses the selection above.");
 
         ImGui::Checkbox("Check for updates on startup", &m_working.updates.autoCheckOnStartup);
 
@@ -581,6 +582,45 @@ namespace gui {
         }
         if (ImGui::RadioButton("Beta",   &channel, static_cast<int>(app::UpdateChannel::Beta))) {
             m_working.updates.channel = app::UpdateChannel::Beta;
+        }
+        ImGuiUtils::HintText(
+            "Stable checks the latest full release only — pre-releases (b, rc) are "
+            "ignored; until one is published the check reports \"No stable releases "
+            "published yet\". Beta checks the newest release of any kind, including "
+            "pre-releases.");
+
+        ImGui::Spacing();
+        if (auto* checker = m_settings.getUpdateChecker()) {
+            ImGui::TextUnformatted(
+                std::format("Current version: {}", checker->getCurrentVersion()).c_str());
+            if (ImGui::Button(ICON_FA_ARROW_ROTATE_RIGHT " Check for updates now")) {
+                // The radios above are a working copy; push them so the check
+                // runs on the channel just picked (Cancel reverts this).
+                m_settings.applyUpdates(m_working.updates);
+                checker->checkForUpdates();
+            }
+
+            // The result stays in the section: a modal opened from here would
+            // compete with Preferences for the same popup-stack level.
+            const auto status = checker->getStatus();
+            const auto& sem = m_themeManager->semantic();
+            if (status.checking) {
+                ImGui::TextUnformatted("Checking for updates...");
+            } else if (status.complete) {
+                if (!status.error.empty()) {
+                    ImGui::TextColored(sem.danger, "Error: %s", status.error.c_str());
+                } else if (!status.info.empty()) {
+                    ImGui::TextColored(sem.muted, "%s", status.info.c_str());
+                } else if (status.hasUpdate) {
+                    ImGui::TextColored(sem.success, "New version available: %s",
+                                       status.version.c_str());
+                    ImGui::TextUnformatted(
+                        std::format("Released: {}", status.releaseDate).c_str());
+                } else {
+                    ImGui::TextColored(sem.muted, "Your software is up to date!");
+                }
+            }
+            // Nothing yet before the first check: the button above says it all.
         }
     }
 
