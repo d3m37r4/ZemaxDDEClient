@@ -45,7 +45,7 @@ namespace gui {
                           ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
         ImGui::TextWrapped("%s", m_reason.c_str());
         ImGui::Spacing();
-        ImGui::TextWrapped("Check the model in OpticStudio: glass catalogs, solves, "
+        ImGui::TextWrapped("Check the model in Zemax: glass catalogs, solves, "
                            "multi-configuration and surface parameters. Then run the "
                            "calculation again.");
         ImGui::EndChild();

@@ -131,7 +131,7 @@ namespace gui {
 
         if (windows.empty()) {
             ImGui::TextDisabled("No Zemax windows found");
-            ImGui::TextDisabled("Start OpticStudio to make it available here.");
+            ImGui::TextDisabled("Start Zemax to make it available here.");
         }
 
         ImGui::EndChild();

@@ -57,6 +57,7 @@ namespace app {
 
         appearance.themeMode = ThemeMode::System;
         appearance.fontScale = kDefaultFontScale;
+        appearance.fontPath.clear();
 
         dde.connectionTimeoutMs = 5000;
         dde.maxRetryCount = 3;
@@ -90,6 +91,13 @@ namespace app {
         logging.enableFileLogging = false;
         logging.logFileSizeMB = 5;
         logging.logFolderSizeThresholdMB = 50;
+
+        logging.recordApp = true;
+        logging.recordDdeConnection = true;
+        logging.recordDdeTraffic = true;
+        logging.recordGui = true;
+        logging.recordServices = true;
+        logging.recordSettingsUpdates = true;
     }
 
     bool AppSettings::loadFromFile(const std::string& path) {
@@ -150,6 +158,8 @@ namespace app {
             if (a.contains("fontScale") && a["fontScale"].is_number())
                 appearance.fontScale = clampValue(
                     a["fontScale"].get<float>(), kMinFontScale, kMaxFontScale, kDefaultFontScale);
+            if (a.contains("fontPath") && a["fontPath"].is_string())
+                appearance.fontPath = a["fontPath"].get<std::string>();
         }
 
         // DDE
@@ -283,6 +293,20 @@ namespace app {
                 logging.logFileSizeMB = clampValue(l["logFileSizeMB"].get<int>(), kMinFileSizeMB, kMaxFileSizeMB, 5);
             if (l.contains("logFolderSizeThresholdMB") && l["logFolderSizeThresholdMB"].is_number_integer())
                 logging.logFolderSizeThresholdMB = clampValue(l["logFolderSizeThresholdMB"].get<int>(), kMinFolderThresholdMB, kMaxFolderThresholdMB, 50);
+            // Additive fields: a file written before they existed keeps the
+            // defaults (everything recorded), so no version bump is needed.
+            if (l.contains("recordApp") && l["recordApp"].is_boolean())
+                logging.recordApp = l["recordApp"].get<bool>();
+            if (l.contains("recordDdeConnection") && l["recordDdeConnection"].is_boolean())
+                logging.recordDdeConnection = l["recordDdeConnection"].get<bool>();
+            if (l.contains("recordDdeTraffic") && l["recordDdeTraffic"].is_boolean())
+                logging.recordDdeTraffic = l["recordDdeTraffic"].get<bool>();
+            if (l.contains("recordGui") && l["recordGui"].is_boolean())
+                logging.recordGui = l["recordGui"].get<bool>();
+            if (l.contains("recordServices") && l["recordServices"].is_boolean())
+                logging.recordServices = l["recordServices"].get<bool>();
+            if (l.contains("recordSettingsUpdates") && l["recordSettingsUpdates"].is_boolean())
+                logging.recordSettingsUpdates = l["recordSettingsUpdates"].get<bool>();
         }
 
         return LoadResult::Success;
@@ -302,6 +326,7 @@ namespace app {
 
         j["appearance"]["themeMode"]      = std::string{themeModeToString(appearance.themeMode)};
         j["appearance"]["fontScale"]      = appearance.fontScale;
+        j["appearance"]["fontPath"]       = appearance.fontPath;
 
         j["dde"]["connectionTimeoutMs"] = dde.connectionTimeoutMs;
         j["dde"]["maxRetryCount"]       = dde.maxRetryCount;
@@ -336,6 +361,13 @@ namespace app {
         j["logging"]["enableFileLogging"] = logging.enableFileLogging;
         j["logging"]["logFileSizeMB"] = logging.logFileSizeMB;
         j["logging"]["logFolderSizeThresholdMB"] = logging.logFolderSizeThresholdMB;
+
+        j["logging"]["recordApp"]             = logging.recordApp;
+        j["logging"]["recordDdeConnection"]   = logging.recordDdeConnection;
+        j["logging"]["recordDdeTraffic"]      = logging.recordDdeTraffic;
+        j["logging"]["recordGui"]             = logging.recordGui;
+        j["logging"]["recordServices"]        = logging.recordServices;
+        j["logging"]["recordSettingsUpdates"] = logging.recordSettingsUpdates;
 
         std::ofstream out(path, std::ios::trunc);
         if (!out.is_open()) return false;

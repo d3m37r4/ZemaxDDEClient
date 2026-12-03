@@ -148,7 +148,7 @@ namespace App {
 
         if (ctx->gui->getUpdateChecker() && ctx->gui->getUpdateChecker()->isAutoCheckEnabled()) {
             logger.addLog("[APP] Auto-checking for updates on startup");
-            ctx->gui->getUpdateChecker()->checkForUpdates();
+            ctx->gui->getUpdateChecker()->checkForUpdates(false);
         }
 
         // Store context pointer for callback access (must be before callback registration)

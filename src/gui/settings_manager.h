@@ -31,6 +31,9 @@ namespace gui {
             [[nodiscard]] ThemeManager* getThemeManager() noexcept { return m_themeManager; }
             void setGraphicsBackend(GraphicsBackend* gb) noexcept { m_graphicsBackend = gb; }
             void setUpdateChecker(UpdateChecker* updateChecker) noexcept { m_updateChecker = updateChecker; }
+            /// Non-owning; lets the Preferences dialog run a check and show the
+            /// running version without depending on GuiManager wiring.
+            [[nodiscard]] UpdateChecker* getUpdateChecker() noexcept { return m_updateChecker; }
             void setLogger(Logger* logger) noexcept { m_logger = logger; }
             /// Non-owning; lets applyMap() push palette/highlight changes into the
             /// live 3D window state instead of waiting for a restart.
@@ -75,7 +78,7 @@ namespace gui {
             [[nodiscard]] float plotMarkerSize() const noexcept { return m_current.plot.markerSize; }
 
             void applyUpdates(const app::UpdateSettings& updates);
-            void applyLogging(const app::LoggingSettings& logging);
+            void applyLogging(const app::LoggingSettings& settings);
 
             [[nodiscard]] const app::AppSettings& current() const noexcept { return m_current; }
 

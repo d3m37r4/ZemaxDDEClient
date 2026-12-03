@@ -1,6 +1,8 @@
 #include "gui/popups/preferences_dialog.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cfloat>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -9,6 +11,7 @@
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/popups/reset_confirm_dialog.h"
+#include "gui/popups/update_checker.h"
 #include "gui/settings_manager.h"
 #include "gui/theme_manager.h"
 #include "gui/notifications.h"
@@ -17,6 +20,74 @@
 #include "logger/logger.h"
 
 namespace gui {
+
+    namespace {
+        std::string toLowerCopy(std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return text;
+        }
+
+        /// Combo with a search box: the system font list runs into hundreds of
+        /// entries, and typing part of the name beats scrolling. Returns true
+        /// when the choice changed. Enter in the search box takes the first
+        /// match, Esc closes the popup unchanged.
+        bool searchableFontCombo(const char* id,
+                                 const std::vector<fonts::FontEntry>& fonts,
+                                 std::string& path) {
+            const auto current = std::find_if(fonts.begin(), fonts.end(),
+                [&path](const fonts::FontEntry& font) { return font.path == path; });
+            const std::string preview = current != fonts.end()
+                ? current->name
+                : (path.empty() ? std::string{"Default (Segoe UI)"} : path);
+
+            bool changed = false;
+            ImGui::SetNextWindowSizeConstraints(
+                ImVec2(ImGuiUtils::DpiScale(240.0f), ImGuiUtils::DpiScale(180.0f)),
+                ImVec2(ImGuiUtils::DpiScale(520.0f), ImGuiUtils::DpiScale(420.0f)));
+            if (!ImGui::BeginCombo(id, preview.c_str())) {
+                return false;
+            }
+
+            static char filter[64] = "";
+            static bool focusFilter = false;
+            if (ImGui::IsWindowAppearing()) {
+                filter[0] = '\0';
+                focusFilter = true;
+            }
+            if (focusFilter) {
+                ImGui::SetKeyboardFocusHere();
+                focusFilter = false;
+            }
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::InputTextWithHint("##font_filter",
+                ICON_FA_MAGNIFYING_GLASS " type to filter", filter, sizeof(filter));
+            const bool submit = ImGui::IsItemFocused() &&
+                                ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+
+            const std::string needle = toLowerCopy(filter);
+            bool taken = false;
+            for (const fonts::FontEntry& font : fonts) {
+                if (!needle.empty() && toLowerCopy(font.name).find(needle) == std::string::npos) {
+                    continue;
+                }
+                const bool selected = font.path == path;
+                if (ImGui::Selectable(font.name.c_str(), selected) ||
+                    (submit && !taken)) {
+                    path = font.path;
+                    changed = true;
+                    taken = true;
+                    ImGui::CloseCurrentPopup();
+                    break;
+                }
+                if (selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+            return changed;
+        }
+    } // namespace
 
     namespace {
         /// Sidebar entries and the width measurement share one list: the old
@@ -57,6 +128,19 @@ namespace gui {
         m_closedByAction = false;
         m_resetConfirmDialog->close();
         m_cleanLogsConfirmDialog->close();
+        // The folder scan is not free and the list does not change while the
+        // app runs, so it is read once per opening.
+        if (m_systemFonts.empty()) {
+            m_systemFonts = fonts::listSystemFonts();
+        }
+        // A saved path can point at a font the atlas refuses (no Cyrillic):
+        // drop it here so the combo never shows a font that is not in use.
+        if (!m_working.appearance.fontPath.empty() &&
+            !fonts::hasCyrillic(m_working.appearance.fontPath)) {
+            notify::warning("Font '" + m_working.appearance.fontPath +
+                            "' has no Cyrillic glyphs — using Segoe UI");
+            m_working.appearance.fontPath.clear();
+        }
         m_open = true;
     }
 
@@ -244,7 +328,9 @@ namespace gui {
             "The card appears only at application start. Closing it hides it for the rest "
             "of the session; it is not listed in the View menu.");
 
-        ImGuiUtils::SpacedSeparator(0.4f, 0.25f);
+        // Same block gap as before every other section bar.
+        ImGuiUtils::SpacingY(0.5f);
+
         ImGuiUtils::SectionHeader("Default layout",
                                   "Save the current window arrangement and reuse it later.");
         ImGui::Checkbox("Apply the saved default layout on startup",
@@ -273,12 +359,21 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionAppearance() {
-        ImGuiUtils::SectionHeader("Appearance", "Theme and interface scale apply immediately.");
+        ImGuiUtils::SectionHeader("Appearance",
+            "Theme, scale and font apply immediately. Icons stay: they come from the bundled icon font.");
 
         int mode = static_cast<int>(m_working.appearance.themeMode);
-        if (ImGui::RadioButton(ICON_FA_SUN " Light",  &mode, static_cast<int>(app::ThemeMode::Light)))  { m_working.appearance.themeMode = app::ThemeMode::Light;  applyWorkingTheme(); }
-        if (ImGui::RadioButton(ICON_FA_MOON " Dark",   &mode, static_cast<int>(app::ThemeMode::Dark)))   { m_working.appearance.themeMode = app::ThemeMode::Dark;   applyWorkingTheme(); }
-        if (ImGui::RadioButton(ICON_FA_DISPLAY " System", &mode, static_cast<int>(app::ThemeMode::System))) { m_working.appearance.themeMode = app::ThemeMode::System; applyWorkingTheme(); }
+        const auto themeRadio = [&](const char* label, app::ThemeMode value) {
+            if (ImGui::RadioButton(label, &mode, static_cast<int>(value))) {
+                m_working.appearance.themeMode = value;
+                applyWorkingTheme();
+            }
+        };
+        themeRadio(ICON_FA_SUN " Light", app::ThemeMode::Light);
+        ImGui::SameLine();
+        themeRadio(ICON_FA_MOON " Dark", app::ThemeMode::Dark);
+        ImGui::SameLine();
+        themeRadio(ICON_FA_DISPLAY " System", app::ThemeMode::System);
 
         ImGui::Spacing();
         ImGui::TextUnformatted("Interface scale");
@@ -299,6 +394,27 @@ namespace gui {
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
         if (ImGui::Combo("##font_scale", &current, kScaleLabels, kScaleCount)) {
             m_working.appearance.fontScale = kScaleValues[current];
+            applyWorkingTheme();
+        }
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Interface font");
+        ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
+        if (searchableFontCombo("##interface_font", m_systemFonts,
+                                m_working.appearance.fontPath)) {
+            // Reject before applying: silently falling back to Segoe UI would
+            // leave the combo showing a font that is not actually used.
+            if (!m_working.appearance.fontPath.empty() &&
+                !fonts::hasCyrillic(m_working.appearance.fontPath)) {
+                notify::warning("Font '" + m_working.appearance.fontPath +
+                                "' has no Cyrillic glyphs — using Segoe UI");
+                m_working.appearance.fontPath.clear();
+            }
+            applyWorkingTheme();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Default")) {
+            m_working.appearance.fontPath.clear();
             applyWorkingTheme();
         }
     }
@@ -389,7 +505,7 @@ namespace gui {
         ImGui::Spacing();
 
         if (ImGui::BeginChild("##perf_map", ImVec2(0, ImGui::GetFrameHeightWithSpacing() * 4), ImGuiChildFlags_Borders)) {
-            ImGui::TextUnformatted("Surface Irregularity Map");
+            ImGui::TextUnformatted("Irregularity Map");
             ImGui::Spacing();
             changed |= inputMs("GetSurfaceData", "##t M GetSurf", &m_working.dde.getSurfaceDataMapTimeoutMs);
             changed |= inputMs("GetSag",         "##t M GetSag",  &m_working.dde.getSagMapTimeoutMs);
@@ -423,7 +539,7 @@ namespace gui {
 
         constexpr const char* cmapNames[] = { "Cool", "Aqua-Purple", "Ocean", "Aurora" };
 
-        ImGui::TextUnformatted("Surface Irregularity Map");
+        ImGui::TextUnformatted("Irregularity Map");
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
         if (ImGui::Combo("##cmap_surface", &m_working.map.defaultColormapSurface, cmapNames, IM_ARRAYSIZE(cmapNames))) {
             applyWorkingMap();
@@ -456,7 +572,7 @@ namespace gui {
 
     void PreferencesDialog::renderSectionUpdates() {
         ImGuiUtils::SectionHeader("Updates",
-            "Applied on Save; the channel takes effect on the next check.");
+            "Applied on Save. \"Check for updates now\" uses the selection above.");
 
         ImGui::Checkbox("Check for updates on startup", &m_working.updates.autoCheckOnStartup);
 
@@ -469,11 +585,51 @@ namespace gui {
         if (ImGui::RadioButton("Beta",   &channel, static_cast<int>(app::UpdateChannel::Beta))) {
             m_working.updates.channel = app::UpdateChannel::Beta;
         }
+        ImGuiUtils::HintText(
+            "Stable checks the latest full release only — pre-releases (b, rc) are "
+            "ignored; until one is published the check reports \"No stable releases "
+            "published yet\". Beta checks the newest release of any kind, including "
+            "pre-releases.");
+
+        ImGui::Spacing();
+        if (auto* checker = m_settings.getUpdateChecker()) {
+            ImGui::TextUnformatted(
+                std::format("Current version: {}", checker->getCurrentVersion()).c_str());
+            if (ImGui::Button(ICON_FA_ARROW_ROTATE_RIGHT " Check for updates now")) {
+                // The radios above are a working copy; push them so the check
+                // runs on the channel just picked (Cancel reverts this).
+                m_settings.applyUpdates(m_working.updates);
+                checker->checkForUpdates();
+            }
+
+            // The result stays in the section: a modal opened from here would
+            // compete with Preferences for the same popup-stack level.
+            const auto status = checker->getStatus();
+            const auto& sem = m_themeManager->semantic();
+            if (status.checking) {
+                ImGui::TextUnformatted("Checking for updates...");
+            } else if (status.complete) {
+                if (!status.error.empty()) {
+                    ImGui::TextColored(sem.danger, "Error: %s", status.error.c_str());
+                } else if (!status.info.empty()) {
+                    ImGui::TextColored(sem.muted, "%s", status.info.c_str());
+                } else if (status.hasUpdate) {
+                    ImGui::TextColored(sem.success, "New version available: %s",
+                                       status.version.c_str());
+                    ImGui::TextUnformatted(
+                        std::format("Released: {}", status.releaseDate).c_str());
+                } else {
+                    ImGui::TextColored(sem.muted, "Your software is up to date!");
+                }
+            }
+            // Nothing yet before the first check: the button above says it all.
+        }
     }
 
     void PreferencesDialog::renderSectionLogging() {
         ImGuiUtils::SectionHeader("Logging",
-            "Applied on Save: startup visibility, file logging and rotation.");
+            "Applied on Save: startup visibility, file logging, rotation and "
+            "what gets recorded.");
 
         ImGui::Checkbox("Show logs window on startup", &m_working.logging.showLogsOnStartup);
         ImGuiUtils::HintText(
@@ -511,6 +667,23 @@ namespace gui {
             m_cleanLogsConfirmDialog->open();
         }
         ImGuiUtils::PopFilledButton();
+
+        // Same block gap as before every other section bar.
+        ImGuiUtils::SpacingY(0.5f);
+
+        ImGuiUtils::SectionHeader("What to record",
+            "Applied on Save. Errors, warnings and timeouts are always recorded, "
+            "whatever is ticked here.");
+        ImGui::Checkbox("Application [APP]", &m_working.logging.recordApp);
+        ImGui::Checkbox("DDE connection & errors [DDE]", &m_working.logging.recordDdeConnection);
+        ImGui::Checkbox("DDE request/response traffic [DDE]", &m_working.logging.recordDdeTraffic);
+        ImGuiUtils::HintText(
+            "Per-request submit, send and receive lines. A single map calculation "
+            "issues thousands of requests, so this is where most of the noise comes from.");
+        ImGui::Checkbox("Interface [GUI]", &m_working.logging.recordGui);
+        ImGui::Checkbox("Services (initial load, profile, map)",
+                        &m_working.logging.recordServices);
+        ImGui::Checkbox("Settings & updates", &m_working.logging.recordSettingsUpdates);
     }
 
     void PreferencesDialog::renderSectionFiles() {
