@@ -24,6 +24,7 @@ set(TEST_SOURCES
     test_placement_geometry.cpp
     test_font_catalog.cpp
     test_update_version.cpp
+    test_i18n.cpp
 )
 
 set(TEST_LIB_SOURCES
@@ -40,6 +41,7 @@ set(TEST_LIB_SOURCES
     ${CMAKE_SOURCE_DIR}/src/gui/placement_geometry.cpp
     ${CMAKE_SOURCE_DIR}/src/gui/font_catalog.cpp
     ${CMAKE_SOURCE_DIR}/src/gui/update_version_util.cpp
+    ${CMAKE_SOURCE_DIR}/src/i18n/translator.cpp
 )
 
 add_executable(tests ${TEST_SOURCES} ${TEST_LIB_SOURCES})

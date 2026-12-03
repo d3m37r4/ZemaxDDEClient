@@ -104,6 +104,7 @@ set(SOURCES
     ${SRC_DIR}/dde/lens_update.cpp
     ${SRC_DIR}/dde/utils.cpp
     ${SRC_DIR}/dde/dde_connection_manager.cpp
+    ${SRC_DIR}/i18n/translator.cpp
     ${SRC_DIR}/app/compute/surface_profile.cpp
     ${SRC_DIR}/app/compute/surface_map.cpp
     ${SRC_DIR}/app/services/operation_monitor_service.cpp
