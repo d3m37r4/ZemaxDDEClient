@@ -9,6 +9,8 @@
 #include <vector>
 #include <mutex>
 
+#include "logger/log_record_filter.h"
+
 class Logger {
     public:
         void addLog(std::string_view message);
@@ -44,6 +46,14 @@ class Logger {
         [[nodiscard]] bool tryCopyLogTail(char* buffer, size_t capacity, size_t& written) const;
 
         void setEnabled(bool enabled);
+        /// Categories to record, a mask of logging::RecordCategory. Checked at
+        /// the top of addLog, so a filtered line costs no formatting, no memory
+        /// slot and no file write; problem lines pass regardless (see
+        /// logging::recordFilterAllows). Thread-safe: addLog runs on the
+        /// DDE, UI and worker threads alike.
+        void setRecordFilters(std::uint8_t enabledCategories) noexcept {
+            m_recordMask.store(enabledCategories, std::memory_order_relaxed);
+        }
         void setMaxFileSize(size_t bytes) noexcept { m_maxFileSize = bytes; }
         [[nodiscard]] std::string getCurrentLogPath() const;
 
@@ -71,6 +81,7 @@ class Logger {
         size_t m_maxFileSize = 5 * 1024 * 1024;
         size_t m_unflushedLines = 0;
         bool m_enabled = false;
+        std::atomic<std::uint8_t> m_recordMask{logging::RECORD_ALL};
         std::string m_currentLogDate;
         int m_rotationIndex = 0;
 

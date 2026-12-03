@@ -112,6 +112,15 @@ namespace app {
         bool enableFileLogging = false;
         int logFileSizeMB = 5;
         int logFolderSizeThresholdMB = 50;
+
+        // What to record (Preferences -> Logging). A disabled category still
+        // records its problem lines; see logging::recordFilterAllows.
+        bool recordApp = true;
+        bool recordDdeConnection = true;
+        bool recordDdeTraffic = true;
+        bool recordGui = true;
+        bool recordServices = true;
+        bool recordSettingsUpdates = true;
     };
 
     struct AppSettings {

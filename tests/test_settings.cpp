@@ -333,5 +333,57 @@ TEST(SettingsLoad, FontScaleWrongTypeIsTolerated) {
     std::remove(path.c_str());
 }
 
+// Logging: what to record (Preferences -> Logging)
+TEST(SettingsDefaults, AllRecordCategoriesAreOn) {
+    auto s = AppSettings::defaults();
+
+    EXPECT_TRUE(s.logging.recordApp);
+    EXPECT_TRUE(s.logging.recordDdeConnection);
+    EXPECT_TRUE(s.logging.recordDdeTraffic);
+    EXPECT_TRUE(s.logging.recordGui);
+    EXPECT_TRUE(s.logging.recordServices);
+    EXPECT_TRUE(s.logging.recordSettingsUpdates);
+}
+
+TEST(SettingsLoadSave, RecordFlagsRoundtrip) {
+    std::string path = tmpPath("_settings_record_flags.json");
+
+    AppSettings s;
+    s.logging.recordDdeTraffic = false;
+    s.logging.recordGui = false;
+    ASSERT_TRUE(s.saveToFile(path));
+
+    AppSettings loaded;
+    std::string err;
+    EXPECT_EQ(loaded.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_TRUE(loaded.logging.recordApp);
+    EXPECT_TRUE(loaded.logging.recordDdeConnection);
+    EXPECT_FALSE(loaded.logging.recordDdeTraffic);
+    EXPECT_FALSE(loaded.logging.recordGui);
+    EXPECT_TRUE(loaded.logging.recordServices);
+    EXPECT_TRUE(loaded.logging.recordSettingsUpdates);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, MissingRecordFlagsKeepDefaults) {
+    std::string path = tmpPath("_settings_record_flags_missing.json");
+    // A file written before the flags existed: everything stays recorded.
+    writeFile(path, R"({"version": 1, "logging": {"enableFileLogging": true}})");
+
+    AppSettings s;
+    std::string err;
+    ASSERT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_TRUE(s.logging.recordApp);
+    EXPECT_TRUE(s.logging.recordDdeConnection);
+    EXPECT_TRUE(s.logging.recordDdeTraffic);
+    EXPECT_TRUE(s.logging.recordGui);
+    EXPECT_TRUE(s.logging.recordServices);
+    EXPECT_TRUE(s.logging.recordSettingsUpdates);
+    EXPECT_TRUE(s.logging.enableFileLogging);
+
+    std::remove(path.c_str());
+}
+
 } // namespace
 } // namespace app

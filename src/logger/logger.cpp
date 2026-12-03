@@ -226,6 +226,12 @@ bool Logger::tryCopyLogTail(char* buffer, size_t capacity, size_t& written) cons
 }
 
 void Logger::addLog(std::string_view message) {
+    // Filtered before the timestamp: a line the user turned off must not cost
+    // a format call, an in-memory slot or a file write.
+    if (!logging::recordFilterAllows(message, m_recordMask.load(std::memory_order_relaxed))) {
+        return;
+    }
+
     std::string logEntry;
     tm ltm{};
     bool hasLocalTime = false;

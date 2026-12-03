@@ -328,7 +328,9 @@ namespace gui {
             "The card appears only at application start. Closing it hides it for the rest "
             "of the session; it is not listed in the View menu.");
 
-        ImGuiUtils::SpacedSeparator(0.4f, 0.25f);
+        // Same block gap as before every other section bar.
+        ImGuiUtils::SpacingY(0.5f);
+
         ImGuiUtils::SectionHeader("Default layout",
                                   "Save the current window arrangement and reuse it later.");
         ImGui::Checkbox("Apply the saved default layout on startup",
@@ -570,7 +572,7 @@ namespace gui {
 
     void PreferencesDialog::renderSectionUpdates() {
         ImGuiUtils::SectionHeader("Updates",
-            "Applied on Save; \"Check for updates now\" uses the selection above.");
+            "Applied on Save. \"Check for updates now\" uses the selection above.");
 
         ImGui::Checkbox("Check for updates on startup", &m_working.updates.autoCheckOnStartup);
 
@@ -626,7 +628,8 @@ namespace gui {
 
     void PreferencesDialog::renderSectionLogging() {
         ImGuiUtils::SectionHeader("Logging",
-            "Applied on Save: startup visibility, file logging and rotation.");
+            "Applied on Save: startup visibility, file logging, rotation and "
+            "what gets recorded.");
 
         ImGui::Checkbox("Show logs window on startup", &m_working.logging.showLogsOnStartup);
         ImGuiUtils::HintText(
@@ -664,6 +667,23 @@ namespace gui {
             m_cleanLogsConfirmDialog->open();
         }
         ImGuiUtils::PopFilledButton();
+
+        // Same block gap as before every other section bar.
+        ImGuiUtils::SpacingY(0.5f);
+
+        ImGuiUtils::SectionHeader("What to record",
+            "Applied on Save. Errors, warnings and timeouts are always recorded, "
+            "whatever is ticked here.");
+        ImGui::Checkbox("Application [APP]", &m_working.logging.recordApp);
+        ImGui::Checkbox("DDE connection & errors [DDE]", &m_working.logging.recordDdeConnection);
+        ImGui::Checkbox("DDE request/response traffic [DDE]", &m_working.logging.recordDdeTraffic);
+        ImGuiUtils::HintText(
+            "Per-request submit, send and receive lines. A single map calculation "
+            "issues thousands of requests, so this is where most of the noise comes from.");
+        ImGui::Checkbox("Interface [GUI]", &m_working.logging.recordGui);
+        ImGui::Checkbox("Services (initial load, profile, map)",
+                        &m_working.logging.recordServices);
+        ImGui::Checkbox("Settings & updates", &m_working.logging.recordSettingsUpdates);
     }
 
     void PreferencesDialog::renderSectionFiles() {

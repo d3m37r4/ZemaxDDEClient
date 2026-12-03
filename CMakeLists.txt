@@ -97,6 +97,7 @@ set(SOURCES
     ${SRC_DIR}/app/utils.cpp
     ${SRC_DIR}/app/zemax_window_enumerator.cpp
     ${SRC_DIR}/logger/logger.cpp
+    ${SRC_DIR}/logger/log_record_filter.cpp
     ${SRC_DIR}/dde/client_connection.cpp
     ${SRC_DIR}/dde/operation_monitor.cpp
     ${SRC_DIR}/dde/initial_data_load_service.cpp

@@ -129,10 +129,21 @@ namespace gui {
         m_updateChecker->setAutoCheckOnStartup(updates.autoCheckOnStartup);
     }
 
-    void SettingsManager::applyLogging(const app::LoggingSettings& logging) {
+    void SettingsManager::applyLogging(const app::LoggingSettings& settings) {
         if (!m_logger) return;
-        m_logger->setEnabled(logging.enableFileLogging);
-        m_logger->setMaxFileSize(static_cast<size_t>(logging.logFileSizeMB) * 1024 * 1024);
+        m_logger->setEnabled(settings.enableFileLogging);
+        m_logger->setMaxFileSize(static_cast<size_t>(settings.logFileSizeMB) * 1024 * 1024);
+
+        // The parameter must not be called "logging": it would hide the
+        // logging:: namespace that carries the record-category bits.
+        std::uint8_t mask = 0;
+        if (settings.recordApp)             mask |= logging::RECORD_APP;
+        if (settings.recordDdeConnection)   mask |= logging::RECORD_DDE_CONNECTION;
+        if (settings.recordDdeTraffic)      mask |= logging::RECORD_DDE_TRAFFIC;
+        if (settings.recordGui)             mask |= logging::RECORD_GUI;
+        if (settings.recordServices)        mask |= logging::RECORD_SERVICES;
+        if (settings.recordSettingsUpdates) mask |= logging::RECORD_SETTINGS_UPDATES;
+        m_logger->setRecordFilters(mask);
     }
 
     bool SettingsManager::loadFromFile() {

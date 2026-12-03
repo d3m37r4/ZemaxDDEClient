@@ -16,7 +16,9 @@ namespace gui::logs {
     /// Case-insensitive substring test; an empty needle matches everything.
     bool containsNoCase(std::string_view haystack, std::string_view needle);
 
-    /// True for lines worth highlighting: error/failed/timeout/cancel words.
+    /// True for lines worth highlighting: error/failed/timeout/cancel words,
+    /// plus critical/warning and the "timed out" phrase. Delegates to
+    /// logging::looksLikeProblemLine, the same rule the recording filter uses.
     bool looksLikeProblem(std::string_view line);
 
     /// True for lines that report a completed action (completed, connected,
