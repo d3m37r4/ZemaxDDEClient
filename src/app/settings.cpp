@@ -29,6 +29,28 @@ namespace app {
         return ThemeMode::System;
     }
 
+    std::string_view languageToString(Language language) noexcept {
+        switch (language) {
+            case Language::Auto:    return "auto";
+            case Language::English: return "en";
+            case Language::Russian: return "ru";
+        }
+        return "auto";
+    }
+
+    Language languageFromString(std::string_view str) noexcept {
+        if (str == "en") return Language::English;
+        if (str == "ru") return Language::Russian;
+        return Language::Auto;
+    }
+
+    Language resolveLanguage(Language mode, std::string_view systemLocale) noexcept {
+        if (mode != Language::Auto) return mode;
+        // BCP-47 puts the lowercase language subtag first ("ru-RU").
+        if (systemLocale == "ru" || systemLocale.starts_with("ru-")) return Language::Russian;
+        return Language::English;
+    }
+
     std::string_view updateChannelToString(UpdateChannel channel) noexcept {
         switch (channel) {
             case UpdateChannel::Stable: return "stable";
@@ -56,6 +78,7 @@ namespace app {
         general.showWelcomeOnStartup = true;
 
         appearance.themeMode = ThemeMode::System;
+        appearance.language = Language::Auto;
         appearance.fontScale = kDefaultFontScale;
         appearance.fontPath.clear();
 
@@ -155,6 +178,8 @@ namespace app {
             const auto& a = j["appearance"];
             if (a.contains("themeMode") && a["themeMode"].is_string())
                 appearance.themeMode = themeModeFromString(a["themeMode"].get<std::string_view>());
+            if (a.contains("language") && a["language"].is_string())
+                appearance.language = languageFromString(a["language"].get<std::string_view>());
             if (a.contains("fontScale") && a["fontScale"].is_number())
                 appearance.fontScale = clampValue(
                     a["fontScale"].get<float>(), kMinFontScale, kMaxFontScale, kDefaultFontScale);
@@ -325,6 +350,7 @@ namespace app {
         j["general"]["showWelcomeOnStartup"]  = general.showWelcomeOnStartup;
 
         j["appearance"]["themeMode"]      = std::string{themeModeToString(appearance.themeMode)};
+        j["appearance"]["language"]       = std::string{languageToString(appearance.language)};
         j["appearance"]["fontScale"]      = appearance.fontScale;
         j["appearance"]["fontPath"]       = appearance.fontPath;
 

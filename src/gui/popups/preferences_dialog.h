@@ -73,6 +73,7 @@ namespace gui {
             void renderSectionFiles();
 
             void applyWorkingTheme() const;
+            void applyWorkingLanguage() const;
             void applyWorkingDDE() const;
             void applyWorkingPlot() const;
             void applyWorkingMap() const;

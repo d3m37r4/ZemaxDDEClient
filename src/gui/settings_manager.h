@@ -57,6 +57,7 @@ namespace gui {
             // Per-section apply methods. Safe to call individually for live preview.
             // Each method uses detectSystemDarkMode() internally for theme decisions.
             void applyTheme(const app::AppearanceSettings& appearance);
+            void applyLanguage(const app::AppearanceSettings& appearance);
             void applyDDE(const app::DDESettings& dde);
             void applyPlot(const app::PlotSettings& plot);
             void applyMap(const app::MapSettings& map);

@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace app::testing {
@@ -46,6 +47,17 @@ bool useIsolatedTestProfile() {
     }
     g_profilePath = std::move(dir);
     app::setConfigDirOverride(g_profilePath);
+
+    // Pin the UI language: a fresh profile has no settings.json, so Auto would
+    // resolve against the test machine's OS locale and make GUI tests
+    // environment-dependent. The file is created before any settings load.
+    namespace fs = std::filesystem;
+    const fs::path settingsPath = fs::path(g_profilePath) / "settings.json";
+    std::error_code ec;
+    if (!fs::exists(settingsPath, ec)) {
+        std::ofstream out(settingsPath, std::ios::trunc);
+        out << R"({"version": 1, "appearance": {"language": "en"}})";
+    }
     return true;
 }
 

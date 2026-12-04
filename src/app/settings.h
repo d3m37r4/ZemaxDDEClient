@@ -11,6 +11,12 @@ namespace app {
         System,
     };
 
+    enum class Language {
+        Auto,
+        English,
+        Russian,
+    };
+
     enum class UpdateChannel {
         Stable,
         Beta,
@@ -54,6 +60,8 @@ namespace app {
 
     struct AppearanceSettings {
         ThemeMode themeMode = ThemeMode::System;
+        /// UI language; Auto follows the OS locale (resolveLanguage).
+        Language language = Language::Auto;
         // Interface font scale multiplier over BASE_FONT_SIZE (1.0 = 100%).
         // Applied via ImGui::GetIO().FontGlobalScale; clamped on load.
         float fontScale = kDefaultFontScale;
@@ -159,6 +167,14 @@ namespace app {
     // Enum <-> string helpers (used by JSON load/save).
     [[nodiscard]] std::string_view themeModeToString(ThemeMode mode) noexcept;
     [[nodiscard]] ThemeMode themeModeFromString(std::string_view str) noexcept;
+
+    [[nodiscard]] std::string_view languageToString(Language language) noexcept;
+    [[nodiscard]] Language languageFromString(std::string_view str) noexcept;
+
+    /// The language actually in use: an explicit choice wins; Auto maps the
+    /// OS locale name ("ru-RU" from GetUserDefaultLocaleName) to Russian only
+    /// for ru* locales, everything else to English. Never returns Auto.
+    [[nodiscard]] Language resolveLanguage(Language mode, std::string_view systemLocale) noexcept;
 
     [[nodiscard]] std::string_view updateChannelToString(UpdateChannel channel) noexcept;
     [[nodiscard]] UpdateChannel updateChannelFromString(std::string_view str) noexcept;

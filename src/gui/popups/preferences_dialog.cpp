@@ -360,7 +360,7 @@ namespace gui {
 
     void PreferencesDialog::renderSectionAppearance() {
         ImGuiUtils::SectionHeader("Appearance",
-            "Theme, scale and font apply immediately. Icons stay: they come from the bundled icon font.");
+            "Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font.");
 
         int mode = static_cast<int>(m_working.appearance.themeMode);
         const auto themeRadio = [&](const char* label, app::ThemeMode value) {
@@ -374,6 +374,20 @@ namespace gui {
         themeRadio(ICON_FA_MOON " Dark", app::ThemeMode::Dark);
         ImGui::SameLine();
         themeRadio(ICON_FA_DISPLAY " System", app::ThemeMode::System);
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Language");
+        // Same order as app::Language so the index maps to the enum directly.
+        static constexpr const char* kLanguageLabels[] = {
+            "Auto (system)", "English", "Russian"};
+        static_assert(IM_ARRAYSIZE(kLanguageLabels) == 3);
+        int language = static_cast<int>(m_working.appearance.language);
+        ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
+        if (ImGui::Combo("##language", &language, kLanguageLabels,
+                         IM_ARRAYSIZE(kLanguageLabels))) {
+            m_working.appearance.language = static_cast<app::Language>(language);
+            applyWorkingLanguage();
+        }
 
         ImGui::Spacing();
         ImGui::TextUnformatted("Interface scale");
@@ -747,6 +761,10 @@ namespace gui {
 
     void PreferencesDialog::applyWorkingTheme() const {
         m_settings.applyTheme(m_working.appearance);
+    }
+
+    void PreferencesDialog::applyWorkingLanguage() const {
+        m_settings.applyLanguage(m_working.appearance);
     }
 
     void PreferencesDialog::applyWorkingDDE() const {

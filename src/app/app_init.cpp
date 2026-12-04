@@ -142,6 +142,7 @@ namespace App {
         // complete (post-initialize) so these can take effect safely.
         const auto& settings = ctx->gui->getSettingsManager().current();
         ctx->gui->getSettingsManager().applyTheme(settings.appearance);
+        ctx->gui->getSettingsManager().applyLanguage(settings.appearance);
         ctx->gui->getSettingsManager().applyDDE(settings.dde);
         ctx->gui->getSettingsManager().applyLogging(settings.logging);
         ctx->gui->getSettingsManager().applyUpdates(settings.updates);
