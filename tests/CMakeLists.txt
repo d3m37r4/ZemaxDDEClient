@@ -62,4 +62,9 @@ target_compile_options(tests PRIVATE
     -DUNICODE -D_UNICODE
 )
 
+# Lets the tests validate the shipped locale catalogs in the source tree.
+target_compile_definitions(tests PRIVATE
+    TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+)
+
 gtest_discover_tests(tests)

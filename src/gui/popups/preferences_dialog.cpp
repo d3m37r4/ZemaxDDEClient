@@ -16,8 +16,11 @@
 #include "gui/theme_manager.h"
 #include "gui/notifications.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
+#include "i18n/translator.h"
 #include "lib/imgui/imgui.h"
 #include "logger/logger.h"
+
+using i18n::tr;
 
 namespace gui {
 
@@ -39,7 +42,7 @@ namespace gui {
                 [&path](const fonts::FontEntry& font) { return font.path == path; });
             const std::string preview = current != fonts.end()
                 ? current->name
-                : (path.empty() ? std::string{"Default (Segoe UI)"} : path);
+                : (path.empty() ? std::string{tr("Default (Segoe UI)")} : path);
 
             bool changed = false;
             ImGui::SetNextWindowSizeConstraints(
@@ -60,8 +63,10 @@ namespace gui {
                 focusFilter = false;
             }
             ImGui::SetNextItemWidth(-FLT_MIN);
+            const std::string filterHint =
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("type to filter");
             ImGui::InputTextWithHint("##font_filter",
-                ICON_FA_MAGNIFYING_GLASS " type to filter", filter, sizeof(filter));
+                filterHint.c_str(), filter, sizeof(filter));
             const bool submit = ImGui::IsItemFocused() &&
                                 ImGui::IsKeyPressed(ImGuiKey_Enter, false);
 
@@ -359,38 +364,43 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionAppearance() {
-        ImGuiUtils::SectionHeader("Appearance",
-            "Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font.");
+        ImGuiUtils::SectionHeader(tr("Appearance"),
+            tr("Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font."));
 
         int mode = static_cast<int>(m_working.appearance.themeMode);
-        const auto themeRadio = [&](const char* label, app::ThemeMode value) {
-            if (ImGui::RadioButton(label, &mode, static_cast<int>(value))) {
+        // The icon stays outside the translation key: icon bytes in a JSON
+        // key would break on any icon change and are unreadable in ru.json.
+        const auto themeRadio = [&](const char* icon, const char* key, app::ThemeMode value) {
+            const std::string label = std::string{icon} + " " + tr(key);
+            if (ImGui::RadioButton(label.c_str(), &mode, static_cast<int>(value))) {
                 m_working.appearance.themeMode = value;
                 applyWorkingTheme();
             }
         };
-        themeRadio(ICON_FA_SUN " Light", app::ThemeMode::Light);
+        themeRadio(ICON_FA_SUN, "Light", app::ThemeMode::Light);
         ImGui::SameLine();
-        themeRadio(ICON_FA_MOON " Dark", app::ThemeMode::Dark);
+        themeRadio(ICON_FA_MOON, "Dark", app::ThemeMode::Dark);
         ImGui::SameLine();
-        themeRadio(ICON_FA_DISPLAY " System", app::ThemeMode::System);
+        themeRadio(ICON_FA_DISPLAY, "System", app::ThemeMode::System);
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Language");
+        ImGui::TextUnformatted(tr("Language"));
         // Same order as app::Language so the index maps to the enum directly.
-        static constexpr const char* kLanguageLabels[] = {
-            "Auto (system)", "English", "Russian"};
-        static_assert(IM_ARRAYSIZE(kLanguageLabels) == 3);
+        // Built per frame: tr() pointers die when a language switch reloads
+        // the catalogs, so the labels must not outlive this frame.
+        const char* languageLabels[] = {
+            tr("Auto (system)"), tr("English"), tr("Russian")};
+        static_assert(sizeof(languageLabels) / sizeof(languageLabels[0]) == 3);
         int language = static_cast<int>(m_working.appearance.language);
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
-        if (ImGui::Combo("##language", &language, kLanguageLabels,
-                         IM_ARRAYSIZE(kLanguageLabels))) {
+        if (ImGui::Combo("##language", &language, languageLabels,
+                         IM_ARRAYSIZE(languageLabels))) {
             m_working.appearance.language = static_cast<app::Language>(language);
             applyWorkingLanguage();
         }
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Interface scale");
+        ImGui::TextUnformatted(tr("Interface scale"));
         // Same preset steps as Windows Settings → Display → Scale.
         static constexpr const char* kScaleLabels[] = {
             "100%", "125%", "150%", "175%", "200%", "225%", "250%", "300%"};
@@ -412,7 +422,7 @@ namespace gui {
         }
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Interface font");
+        ImGui::TextUnformatted(tr("Interface font"));
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
         if (searchableFontCombo("##interface_font", m_systemFonts,
                                 m_working.appearance.fontPath)) {
@@ -427,7 +437,7 @@ namespace gui {
             applyWorkingTheme();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Default")) {
+        if (ImGui::Button(tr("Default"))) {
             m_working.appearance.fontPath.clear();
             applyWorkingTheme();
         }

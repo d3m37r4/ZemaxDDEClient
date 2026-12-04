@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <fstream>
+#include <string>
+
+#include <nlohmann/json.hpp>
+
 #include "i18n/translator.h"
 
 using i18n::Translator;
@@ -129,6 +134,72 @@ TEST(Translator, NonStringValueIsDropped) {
     ASSERT_TRUE(t.loadUser(R"({"Count": 42, "Ok": "Хорошо"})"));
     EXPECT_STREQ(t.tr("Count"), "Count");
     EXPECT_STREQ(t.tr("Ok"), "Хорошо");
+}
+
+// --- shipped catalog --------------------------------------------------------
+
+// ru.json is embedded into the executable (RCDATA, locale_pack) and becomes
+// the user's editable copy on first run, so the source file must ship valid:
+// broken JSON would extract fine and only surface as silent English fallback.
+namespace {
+    nlohmann::json loadShippedRuCatalog() {
+        std::ifstream in{std::string{TEST_SOURCE_DIR} + "/src/locales/ru.json"};
+        if (!in.is_open()) return nullptr;
+        return nlohmann::json::parse(in, nullptr, false);   // discarded on error
+    }
+}
+
+TEST(ShippedCatalog, RuJsonIsValidStringMap) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object()) << "src/locales/ru.json is missing or not a JSON object";
+
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        EXPECT_TRUE(it.value().is_string()) << "non-string value for key: " << it.key();
+    }
+}
+
+TEST(ShippedCatalog, TranslationsKeepKeyPlaceholders) {
+    // A translation that gains or loses a {...} field would throw inside
+    // std::format at the call site; the loader drops such entries, so an
+    // inconsistency here would silently disable the translation.
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        const auto keyFields = formatFields(it.key());
+        const auto valueFields = formatFields(it.value().get<std::string>());
+        ASSERT_TRUE(keyFields.has_value()) << "unbalanced braces in key: " << it.key();
+        ASSERT_TRUE(valueFields.has_value()) << "unbalanced braces in value: " << it.key();
+        EXPECT_EQ(*keyFields, *valueFields) << "placeholder mismatch for key: " << it.key();
+    }
+}
+
+// Every string the pilot section (PreferencesDialog::renderSectionAppearance)
+// passes to tr() must be present: a renamed English source string otherwise
+// drops the translation without any build-time signal.
+TEST(ShippedCatalog, AppearanceSectionKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kAppearanceKeys[] = {
+        "Appearance",
+        "Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font.",
+        "Light",
+        "Dark",
+        "System",
+        "Language",
+        "Auto (system)",
+        "English",
+        "Russian",
+        "Interface scale",
+        "Interface font",
+        "Default",
+        "Default (Segoe UI)",
+        "type to filter",
+    };
+    for (const char* key : kAppearanceKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
 }
 
 // --- global instance --------------------------------------------------------

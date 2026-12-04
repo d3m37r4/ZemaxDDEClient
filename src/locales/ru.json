@@ -1,1 +1,16 @@
-{}
+{
+  "Appearance": "Оформление",
+  "Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font.": "Тема, язык, масштаб и шрифт применяются сразу. Иконки остаются: они из встроенного шрифта иконок.",
+  "Light": "Светлая",
+  "Dark": "Тёмная",
+  "System": "Системная",
+  "Language": "Язык",
+  "Auto (system)": "Автоматически (система)",
+  "English": "Английский",
+  "Russian": "Русский",
+  "Interface scale": "Масштаб интерфейса",
+  "Interface font": "Шрифт интерфейса",
+  "Default": "По умолчанию",
+  "Default (Segoe UI)": "По умолчанию (Segoe UI)",
+  "type to filter": "введите для фильтрации"
+}
