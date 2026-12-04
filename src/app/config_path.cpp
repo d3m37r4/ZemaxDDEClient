@@ -12,12 +12,14 @@ namespace {
     inline constexpr const char* CHROME_STATE_FILENAME = "chrome_state.json";
     inline constexpr const char* DEFAULT_LAYOUT_FILENAME = "default_layout.json";
     inline constexpr const char* SETTINGS_JSON_FILENAME = "settings.json";
+    inline constexpr const char* LOCALES_DIRNAME = "locales";
 
     std::string imguiIniPath;
     std::string windowStatePath;
     std::string chromeStatePath;
     std::string defaultLayoutPath;
     std::string settingsJsonPath;
+    std::string localesPath;
     std::string logFolderPath;
 #ifdef ZEMAX_ENABLE_TEST_ENGINE
     // When non-empty, every persisted file lives in this directory instead of
@@ -74,6 +76,7 @@ namespace app {
         chromeStatePath.clear();
         defaultLayoutPath.clear();
         settingsJsonPath.clear();
+        localesPath.clear();
         logFolderPath.clear();
     }
 #endif
@@ -111,6 +114,13 @@ namespace app {
             settingsJsonPath = resolvePath(SETTINGS_JSON_FILENAME);
         }
         return settingsJsonPath.c_str();
+    }
+
+    const char* getLocalesPath() {
+        if (localesPath.empty()) {
+            localesPath = resolvePath(LOCALES_DIRNAME);
+        }
+        return localesPath.c_str();
     }
 
     const char* getLogFolderPath() {

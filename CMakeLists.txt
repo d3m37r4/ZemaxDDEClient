@@ -87,6 +87,18 @@ configure_file(
     @ONLY
 )
 
+# Generate locales.rc (RCDATA locale catalogs) from template
+configure_file(
+    ${CMAKE_SOURCE_DIR}/src/locales/locales.rc.in
+    ${CMAKE_BINARY_DIR}/locales.rc
+    @ONLY
+)
+# windres does not track the file the resource embeds: rebuild the .rc when
+# the catalog itself changes.
+set_source_files_properties(${CMAKE_BINARY_DIR}/locales.rc PROPERTIES
+    OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/src/locales/ru.json
+)
+
 # Source files
 set(SOURCES
     ${SRC_DIR}/main.cpp
@@ -105,6 +117,7 @@ set(SOURCES
     ${SRC_DIR}/dde/utils.cpp
     ${SRC_DIR}/dde/dde_connection_manager.cpp
     ${SRC_DIR}/i18n/translator.cpp
+    ${SRC_DIR}/i18n/locale_pack.cpp
     ${SRC_DIR}/app/compute/surface_profile.cpp
     ${SRC_DIR}/app/compute/surface_map.cpp
     ${SRC_DIR}/app/services/operation_monitor_service.cpp
@@ -175,6 +188,7 @@ list(APPEND SOURCES
 list(APPEND SOURCES
     ${NFD_DIR}/src/nfd_win.cpp
     ${CMAKE_BINARY_DIR}/version.rc
+    ${CMAKE_BINARY_DIR}/locales.rc
 )
 
 # Dear ImGui Test Engine (GUI automation / automated testing).

@@ -8,6 +8,7 @@ namespace app {
     const char* getChromeStatePath();
     const char* getDefaultLayoutPath();
     const char* getSettingsJsonPath();
+    const char* getLocalesPath();
     const char* getLogFolderPath();
     std::string getLogFolderSize();
     size_t cleanLogFolder(const std::string& skipFilePath);

@@ -25,6 +25,7 @@ set(TEST_SOURCES
     test_font_catalog.cpp
     test_update_version.cpp
     test_i18n.cpp
+    test_locale_pack.cpp
 )
 
 set(TEST_LIB_SOURCES
@@ -42,6 +43,7 @@ set(TEST_LIB_SOURCES
     ${CMAKE_SOURCE_DIR}/src/gui/font_catalog.cpp
     ${CMAKE_SOURCE_DIR}/src/gui/update_version_util.cpp
     ${CMAKE_SOURCE_DIR}/src/i18n/translator.cpp
+    ${CMAKE_SOURCE_DIR}/src/i18n/locale_pack.cpp
 )
 
 add_executable(tests ${TEST_SOURCES} ${TEST_LIB_SOURCES})
