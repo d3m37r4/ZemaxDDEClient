@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "i18n/translator.h"
+#include "gui/shortcuts.h"
 
 using i18n::Translator;
 using i18n::formatFields;
@@ -271,6 +272,28 @@ TEST(ShippedCatalog, WelcomeAndAboutKeysArePresent) {
     };
     for (const char* key : kWave2Keys) {
         EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
+// Wave 3 (T5): the shortcuts help dialog renders every registry action,
+// section header and mouse hint through tr(). Iterating the registry ties
+// the catalog to the table itself, so a newly added shortcut must ship a
+// translation. The "DDE" section is an acronym and stays English by design.
+TEST(ShippedCatalog, ShortcutRegistryKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    for (int i = 0; i < gui::shortcuts::kEntryCount; ++i) {
+        const auto& entry = gui::shortcuts::kEntries[i];
+        EXPECT_TRUE(j.contains(entry.action)) << "missing translation for action: " << entry.action;
+    }
+    for (int i = 0; i < gui::shortcuts::kHintRowCount; ++i) {
+        const auto& row = gui::shortcuts::kHintRows[i];
+        EXPECT_TRUE(j.contains(row.action)) << "missing translation for mouse hint: " << row.action;
+        EXPECT_TRUE(j.contains(row.hint)) << "missing translation for gesture: " << row.hint;
+    }
+    for (const char* section : {"File", "View", "Info", "Dialogs", "Logs"}) {
+        EXPECT_TRUE(j.contains(section)) << "missing translation for section: " << section;
     }
 }
 

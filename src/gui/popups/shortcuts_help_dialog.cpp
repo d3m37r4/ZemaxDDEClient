@@ -9,7 +9,10 @@
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/shortcuts.h"
+#include "i18n/translator.h"
 #include "lib/imgui/imgui.h"
+
+using i18n::tr;
 
 namespace gui {
     void ShortcutsHelpDialog::open() noexcept {
@@ -21,15 +24,17 @@ namespace gui {
     }
 
     void ShortcutsHelpDialog::render() {
-        if (m_open && !ImGui::IsPopupOpen(SHORTCUTS_POPUP_NAME)) {
-            ImGui::OpenPopup(SHORTCUTS_POPUP_NAME);
+        // The popup name doubles as its title: tr() at every open/check/begin
+        // point so the ID matches within a frame on both languages.
+        if (m_open && !ImGui::IsPopupOpen(tr(SHORTCUTS_POPUP_NAME))) {
+            ImGui::OpenPopup(tr(SHORTCUTS_POPUP_NAME));
         }
 
         ImGuiUtils::CenterNextWindow();
         ImGuiUtils::SetDpiScaledWindowConstraints(SHORTCUTS_POPUP_MIN_SIZE.x, SHORTCUTS_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(SHORTCUTS_POPUP_DEFAULT_SIZE);
 
-        if (!ImGuiUtils::BeginPopupModalEx(SHORTCUTS_POPUP_NAME, &m_open, ImGuiWindowFlags_NoCollapse)) {
+        if (!ImGuiUtils::BeginPopupModalEx(tr(SHORTCUTS_POPUP_NAME), &m_open, ImGuiWindowFlags_NoCollapse)) {
             return;
         }
 
@@ -40,7 +45,9 @@ namespace gui {
         float maxHintWidth = 0.0f;
         for (const auto& section : sections) {
             for (const auto& row : section.rows) {
-                maxHintWidth = std::max(maxHintWidth, ImGui::CalcTextSize(row.hint.c_str()).x);
+                // Measure the translated text: a Russian gesture label can be
+                // wider than the English one and would clip in the fixed column.
+                maxHintWidth = std::max(maxHintWidth, ImGui::CalcTextSize(tr(row.hint.c_str())).x);
             }
         }
         const float hintColumnWidth =
@@ -53,7 +60,7 @@ namespace gui {
             if (tableIndex > 0) {
                 ImGuiUtils::SpacingY(0.5f);
             }
-            ImGuiUtils::SectionHeader(section.name);
+            ImGuiUtils::SectionHeader(tr(section.name));
             // BeginTable() opens no scope when the section is scrolled out of
             // the clipped child; the rows below would crash without the guard.
             if (ImGui::BeginTable(std::format("##shortcuts_table_{}", tableIndex++).c_str(), 2,
@@ -65,13 +72,16 @@ namespace gui {
                     ImGui::TableSetColumnIndex(0);
                     // Wrap instead of clipping: at the minimum window width long
                     // actions must stay readable; the row grows in height.
-                    ImGui::TextWrapped("%s", row.action);
+                    ImGui::TextWrapped("%s", tr(row.action));
                     ImGui::TableSetColumnIndex(1);
-                    const float textWidth = ImGui::CalcTextSize(row.hint.c_str()).x;
+                    const char* hint = tr(row.hint.c_str());
+                    const float textWidth = ImGui::CalcTextSize(hint).x;
                     const float available = ImGui::GetContentRegionAvail().x;
                     ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
                                          std::max(0.0f, available - textWidth));
-                    ImGui::TextUnformatted(row.hint.c_str());
+                    // Merged hints ("F1 / Ctrl+/") and raw chords have no
+                    // catalog entry - tr() returns them unchanged.
+                    ImGui::TextUnformatted(hint);
                 }
                 ImGui::EndTable();
             }
@@ -80,7 +90,7 @@ namespace gui {
 
         float okBtnW = ImGuiUtils::DpiScale(BASE_POPUP_BUTTON_WIDTH);
         ImGui::SetCursorPosX((ImGui::GetWindowSize().x - okBtnW) * 0.5f);
-        if (ImGui::Button("OK", ImVec2(okBtnW, 0))) {
+        if (ImGui::Button(tr("OK"), ImVec2(okBtnW, 0))) {
             close();
         }
         ImGui::EndPopup();

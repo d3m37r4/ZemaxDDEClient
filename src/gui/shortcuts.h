@@ -5,12 +5,17 @@
 #include <utility>
 #include <vector>
 
+#include "i18n/translator.h"
+
 // Central registry of global keyboard shortcuts.
 //
 // This header is intentionally ImGui-free: it only *describes* chords
 // (key + modifiers + hint strings) so the table stays unit-testable
 // without an ImGui context. Actual polling/dispatch lives in
 // shortcuts.cpp (GuiManager::handleShortcuts).
+//
+// The registry stores English source strings; translation happens at the
+// points of display (tr() in the help dialog, inside tooltipFor below).
 
 namespace gui::shortcuts {
 
@@ -140,11 +145,13 @@ inline std::vector<DisplaySection> buildDisplaySections() {
 /// "<action> (<hint>)" tooltip text of a shortcut id, e.g.
 /// "Connect to Zemax... (Ctrl+Shift+C)". The registry is the single
 /// wording source shared by the menu, the help dialog and button
-/// tooltips; empty string for an unknown id.
+/// tooltips; empty string for an unknown id. The action is translated
+/// here because the callers format the composed string straight into
+/// a tooltip - a tr() on the result would find no catalog key.
 inline std::string tooltipFor(std::string_view id) {
     for (const Entry& e : kEntries) {
         if (e.id == id) {
-            return std::string(e.action) + " (" + e.hint + ")";
+            return std::string(i18n::tr(e.action)) + " (" + e.hint + ")";
         }
     }
     return {};
