@@ -4,10 +4,13 @@
 #include "gui/imgui_utils.h"
 #include "gui/window_chrome.h"
 #include "app/config_path.h"
+#include "i18n/translator.h"
 #include <cstdint>
 #include <fstream>
 #include <algorithm>
 #include <nlohmann/json.hpp>
+
+using i18n::tr;
 
 namespace {
 // Chrome state per panel is keyed by the WindowID value itself: the local
@@ -28,6 +31,13 @@ inline const char* chromePersistKey(WindowID id) {
         case WindowID::Logs: return "panel:Logs";
         default: return nullptr;
     }
+}
+
+// Dock window title: the translated text before ### is what the user sees,
+// the English name after it seeds ImGui's window ID - the hash resets at
+// ###, so the dock layout in imgui.ini survives a language switch.
+inline std::string windowTitle(const char* name) {
+    return std::string{tr(name)} + "###" + name;
 }
 namespace chrome = gui::chrome;
 }
@@ -137,12 +147,13 @@ namespace {
         // Tile x closes the panel like the View-menu toggle.
         chrome::setCloseHandler(chromeToken(WindowID::DDEStatus),
             [mgr] { mgr->SetVisible(WindowID::DDEStatus, false); });
-        if (chrome::minimizedAndShelved(chromeToken(WindowID::DDEStatus), mgr->GetName(WindowID::DDEStatus))) return;
+        const char* name = mgr->GetName(WindowID::DDEStatus);
+        if (chrome::minimizedAndShelved(chromeToken(WindowID::DDEStatus), tr(name))) return;
         bool isVisible = mgr->IsVisible(WindowID::DDEStatus);
-        const char* title = mgr->GetName(WindowID::DDEStatus);
+        const std::string title = windowTitle(name);
         ImGuiUtils::SetChromeWindowConstraints(gui::DDE_STATUS_WINDOW_MIN_SIZE.x, gui::DDE_STATUS_WINDOW_MIN_SIZE.y);
         chrome::applyFrameRect(chromeToken(WindowID::DDEStatus));
-        if (ImGui::Begin(title, &isVisible,
+        if (ImGui::Begin(title.c_str(), &isVisible,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
             ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(chromeToken(WindowID::DDEStatus)));
             chrome::drawTitleBarButtons(chromeToken(WindowID::DDEStatus), &isVisible);
@@ -163,12 +174,13 @@ namespace {
             chromeToken(WindowID::SystemInfo), chromePersistKey(WindowID::SystemInfo));
         chrome::setCloseHandler(chromeToken(WindowID::SystemInfo),
             [mgr] { mgr->SetVisible(WindowID::SystemInfo, false); });
-        if (chrome::minimizedAndShelved(chromeToken(WindowID::SystemInfo), mgr->GetName(WindowID::SystemInfo))) return;
+        const char* name = mgr->GetName(WindowID::SystemInfo);
+        if (chrome::minimizedAndShelved(chromeToken(WindowID::SystemInfo), tr(name))) return;
         bool isVisible = mgr->IsVisible(WindowID::SystemInfo);
-        const char* title = mgr->GetName(WindowID::SystemInfo);
+        const std::string title = windowTitle(name);
         ImGuiUtils::SetChromeWindowConstraints(gui::OPTICAL_SYSTEM_INFO_WINDOW_MIN_SIZE.x, gui::OPTICAL_SYSTEM_INFO_WINDOW_MIN_SIZE.y);
         chrome::applyFrameRect(chromeToken(WindowID::SystemInfo));
-        if (ImGui::Begin(title, &isVisible)) {
+        if (ImGui::Begin(title.c_str(), &isVisible)) {
             ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(chromeToken(WindowID::SystemInfo)));
             chrome::drawTitleBarButtons(chromeToken(WindowID::SystemInfo), &isVisible);
             guiMgr->renderOpticalSystemInfo();
@@ -186,12 +198,13 @@ namespace {
             chromePersistKey(WindowID::SurfaceProfileInspector));
         chrome::setCloseHandler(chromeToken(WindowID::SurfaceProfileInspector),
             [mgr] { mgr->SetVisible(WindowID::SurfaceProfileInspector, false); });
-        if (chrome::minimizedAndShelved(chromeToken(WindowID::SurfaceProfileInspector), mgr->GetName(WindowID::SurfaceProfileInspector))) return;
+        const char* name = mgr->GetName(WindowID::SurfaceProfileInspector);
+        if (chrome::minimizedAndShelved(chromeToken(WindowID::SurfaceProfileInspector), tr(name))) return;
         bool isVisible = mgr->IsVisible(WindowID::SurfaceProfileInspector);
-        const char* title = mgr->GetName(WindowID::SurfaceProfileInspector);
+        const std::string title = windowTitle(name);
         ImGuiUtils::SetChromeWindowConstraints(gui::SURFACE_PROFILE_INSPECTOR_WINDOW_MIN_SIZE.x, gui::SURFACE_PROFILE_INSPECTOR_WINDOW_MIN_SIZE.y);
         chrome::applyFrameRect(chromeToken(WindowID::SurfaceProfileInspector));
-        if (ImGui::Begin(title, &isVisible)) {
+        if (ImGui::Begin(title.c_str(), &isVisible)) {
             ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(chromeToken(WindowID::SurfaceProfileInspector)));
             chrome::drawTitleBarButtons(chromeToken(WindowID::SurfaceProfileInspector), &isVisible);
             guiMgr->renderSurfaceProfileInspector();
@@ -209,12 +222,13 @@ namespace {
             chromePersistKey(WindowID::SurfaceIrregularityMap));
         chrome::setCloseHandler(chromeToken(WindowID::SurfaceIrregularityMap),
             [mgr] { mgr->SetVisible(WindowID::SurfaceIrregularityMap, false); });
-        if (chrome::minimizedAndShelved(chromeToken(WindowID::SurfaceIrregularityMap), mgr->GetName(WindowID::SurfaceIrregularityMap))) return;
+        const char* name = mgr->GetName(WindowID::SurfaceIrregularityMap);
+        if (chrome::minimizedAndShelved(chromeToken(WindowID::SurfaceIrregularityMap), tr(name))) return;
         bool isVisible = mgr->IsVisible(WindowID::SurfaceIrregularityMap);
-        const char* title = mgr->GetName(WindowID::SurfaceIrregularityMap);
+        const std::string title = windowTitle(name);
         ImGuiUtils::SetChromeWindowConstraints(gui::SURFACE_IRREGULARITY_MAP_WINDOW_MIN_SIZE.x, gui::SURFACE_IRREGULARITY_MAP_WINDOW_MIN_SIZE.y);
         chrome::applyFrameRect(chromeToken(WindowID::SurfaceIrregularityMap));
-        if (ImGui::Begin(title, &isVisible)) {
+        if (ImGui::Begin(title.c_str(), &isVisible)) {
             ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(chromeToken(WindowID::SurfaceIrregularityMap)));
             chrome::drawTitleBarButtons(chromeToken(WindowID::SurfaceIrregularityMap), &isVisible);
             guiMgr->renderSurfaceIrregularityMap();
@@ -231,12 +245,13 @@ namespace {
         chrome::setPersistentKey(chromeToken(WindowID::Logs), chromePersistKey(WindowID::Logs));
         chrome::setCloseHandler(chromeToken(WindowID::Logs),
             [mgr] { mgr->SetVisible(WindowID::Logs, false); });
-        if (chrome::minimizedAndShelved(chromeToken(WindowID::Logs), mgr->GetName(WindowID::Logs))) return;
+        const char* name = mgr->GetName(WindowID::Logs);
+        if (chrome::minimizedAndShelved(chromeToken(WindowID::Logs), tr(name))) return;
         bool isVisible = mgr->IsVisible(WindowID::Logs);
-        const char* title = mgr->GetName(WindowID::Logs);
+        const std::string title = windowTitle(name);
         ImGuiUtils::SetChromeWindowConstraints(gui::LOGS_WINDOW_MIN_SIZE.x, gui::LOGS_WINDOW_MIN_SIZE.y);
         chrome::applyFrameRect(chromeToken(WindowID::Logs));
-        if (ImGui::Begin(title, &isVisible)) {
+        if (ImGui::Begin(title.c_str(), &isVisible)) {
             ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(chromeToken(WindowID::Logs)));
             chrome::drawTitleBarButtons(chromeToken(WindowID::Logs), &isVisible);
             guiMgr->renderLogs();
@@ -299,7 +314,7 @@ namespace {
             ImVec2(0.5f, 0.5f));
 
         bool isVisible = mgr->IsVisible(WindowID::Welcome);
-        const char* title = mgr->GetName(WindowID::Welcome);
+        const std::string title = windowTitle(mgr->GetName(WindowID::Welcome));
         // Content-fitted card: no resize, no scrolling. Extra window padding
         // keeps the text off the borders on both sides.
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImGuiUtils::DpiScaleVec2(gui::WELCOME_CARD_PADDING));
@@ -310,7 +325,7 @@ namespace {
         ImGui::SetNextWindowSize(guiMgr->welcomeWindowSize());
         // NoDocking: floating helper, not a data panel. NoCollapse: the card
         // never shrinks to a bare title bar, keeping the geometry math intact.
-        if (ImGui::Begin(title, &isVisible,
+        if (ImGui::Begin(title.c_str(), &isVisible,
             ImGuiWindowFlags_NoDocking |
             ImGuiWindowFlags_NoCollapse |
             ImGuiWindowFlags_NoResize |

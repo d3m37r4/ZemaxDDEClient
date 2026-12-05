@@ -202,10 +202,81 @@ TEST(ShippedCatalog, AppearanceSectionKeysArePresent) {
     }
 }
 
+// Wave 1 of the UI rollout (T5): the menu bar, the DDE status bar and the
+// dockable window titles all pass these strings to tr(). Same contract as
+// the Appearance keys above - a renamed English source must fail here
+// instead of silently dropping the Russian text.
+TEST(ShippedCatalog, MenuStatusAndWindowTitleKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kWave1Keys[] = {
+        // menu bar (menu_bar_controller.cpp)
+        "File",
+        "Open *.ZMX file in Zemax",
+        "Preferences",
+        "Exit",
+        "Connect to Zemax...",
+        "Disconnect Active Slot",
+        "Select Slot {}",
+        "Next Target",
+        "View",
+        "Help",
+        "Check for Updates",
+        "Keyboard Shortcuts",
+        "About",
+        // DDE status bar (ui_operation_monitor.cpp)
+        "Connection Lost",
+        "DDE: Connected [Slot {}]",
+        "DDE: Disconnected",
+        " [Slot {}]",
+        " | time remaining ~{}",
+        "Cancel this calculation",
+        // dockable window titles (dockable_windows_manager.cpp)
+        "Welcome — Getting Started",
+        "DDE Status",
+        "Optical System Information",
+        "Surface Profile Inspector",
+        "Irregularity Map",
+        "Logs",
+    };
+    for (const char* key : kWave1Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {
     // The UI calls i18n::tr(); the instance must be a single shared object.
     EXPECT_EQ(&i18n::translator(), &i18n::translator());
     EXPECT_STREQ(i18n::tr("no-such-key-anywhere"), "no-such-key-anywhere");
+}
+
+// --- trFormat ----------------------------------------------------------------
+
+// std::format()'s format_string constructor is consteval: a translated
+// string is a runtime value and cannot go through std::format at all, so
+// the lookup and the formatting are combined in trFormat() instead.
+TEST(TrFormat, FormatsRuntimeString) {
+    EXPECT_EQ(i18n::trFormat("{} + {} = {}", 1, 2, 3), "1 + 2 = 3");
+}
+
+TEST(TrFormat, AppliesCatalogTranslation) {
+    auto& g = i18n::translator();
+    // loadUser only fails on invalid JSON, in which case the catalog stays
+    // untouched - so an early ASSERT here cannot pollute other tests.
+    ASSERT_TRUE(g.loadUser(
+        R"({"DDE: Connected [Slot {}]": "DDE: Подключено [слот {}]"})"));
+    const std::string out = i18n::trFormat("DDE: Connected [Slot {}]", 1);
+    g.loadUser("{}");   // restore the empty catalog for the tests that follow
+    EXPECT_EQ(out, "DDE: Подключено [слот 1]");
+}
+
+// The catalog validates placeholder structure, but a spec or argument type
+// the call site cannot satisfy is only detectable while formatting - and
+// locale files are user-editable. trFormat must degrade to the English key
+// instead of letting std::format_error escape into the UI frame.
+TEST(TrFormat, BadFormatSpecFallsBackInsteadOfThrowing) {
+    EXPECT_EQ(i18n::trFormat("{:z}", 42), "{:z}");
 }
