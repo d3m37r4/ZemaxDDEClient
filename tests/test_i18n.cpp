@@ -7,6 +7,9 @@
 
 #include "i18n/translator.h"
 #include "gui/shortcuts.h"
+// For the popup-name constants: the catalog must key off the very string
+// the code passes to tr(), not a copy that can drift (the EN dash did).
+#include "gui/constants.h"
 
 using i18n::Translator;
 using i18n::formatFields;
@@ -294,6 +297,52 @@ TEST(ShippedCatalog, ShortcutRegistryKeysArePresent) {
     }
     for (const char* section : {"File", "View", "Info", "Dialogs", "Logs"}) {
         EXPECT_TRUE(j.contains(section)) << "missing translation for section: " << section;
+    }
+}
+
+// Wave 4 (T6, commit 1): connect DDE, update checker and reset confirm.
+// The popup titles are keys too - they double as the ImGui popup IDs.
+TEST(ShippedCatalog, PopupWave1KeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kPopup1Keys[] = {
+        // connect_dde.cpp - taken from the constant so a reworded title
+        // fails here instead of silently falling back to English
+        gui::CONNECT_DDE_POPUP_NAME,
+        "Connected",
+        "No Zemax windows found",
+        "Start Zemax to make it available here.",
+        "Connect",
+        "Cancel",
+        "Switched to slot {}",
+        "Failed to connect to \"{}\"",
+        // reset_confirm_dialog.cpp
+        "Reset Preferences?",
+        "This will reset all preferences to their factory defaults.",
+        "Unsaved changes will be lost.",
+        "Reset",
+        // update_checker.cpp
+        "Update available: {}",
+        "Update check failed: {}",
+        "You are up to date",
+        "Current version: {}",
+        "Checking for updates...",
+        "Click the button below to check for updates.",
+        "Error:",
+        "New version available:",
+        "Released: {}",
+        "Your software is up to date!",
+        "Download Update",
+        "Failed to connect to GitHub API",
+        "GitHub API rate limit exceeded, try again later",
+        "No releases found on Beta channel",
+        "No stable releases published yet",
+        "Malformed GitHub response",
+        "Failed to parse GitHub response",
+    };
+    for (const char* key : kPopup1Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
     }
 }
 

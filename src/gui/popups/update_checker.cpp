@@ -4,6 +4,7 @@
 #include "gui/theme_manager.h"
 #include "gui/update_version_util.h"
 #include "gui/notifications.h"
+#include "i18n/translator.h"
 #include "lib/imgui/imgui.h"
 #include "logger/logger.h"
 #include "version.h"
@@ -13,6 +14,9 @@
 #include <windows.h>
 #include <string>
 #include <format>
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     namespace {
@@ -238,14 +242,16 @@ namespace gui {
             // The auto-check reports only actionable news: "up to date" and
             // transient network errors would repeat on every launch.
             if (info.hasUpdate) {
-                notify::info(std::format("Update available: {}", info.version));
+                notify::info(trFormat("Update available: {}", info.version));
             } else if (m_lastCheckManual) {
                 if (!err.empty()) {
-                    notify::error("Update check failed: " + err);
+                    // err comes from the worker thread in English; translate
+                    // here, on the UI thread, at the point of display.
+                    notify::error(trFormat("Update check failed: {}", tr(err.c_str())));
                 } else if (!note.empty()) {
-                    notify::info(note);
+                    notify::info(tr(note.c_str()));
                 } else {
-                    notify::success("You are up to date");
+                    notify::success(tr("You are up to date"));
                 }
             }
             if (m_logger) {
@@ -257,8 +263,10 @@ namespace gui {
             }
         }
 
-        if (m_open && !ImGui::IsPopupOpen(UPDATE_POPUP_NAME)) {
-            ImGui::OpenPopup(UPDATE_POPUP_NAME);
+        // The popup name doubles as its title: tr() at every open/check/begin
+        // point so the ID matches within a frame on both languages.
+        if (m_open && !ImGui::IsPopupOpen(tr(UPDATE_POPUP_NAME))) {
+            ImGui::OpenPopup(tr(UPDATE_POPUP_NAME));
         }
 
         ImGuiUtils::CenterNextWindow();
@@ -266,7 +274,7 @@ namespace gui {
         ImGuiUtils::SetDpiScaledWindowConstraints(UPDATE_POPUP_MIN_SIZE.x, UPDATE_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(UPDATE_POPUP_DEFAULT_SIZE);
 
-        if (!ImGuiUtils::BeginPopupModalEx(UPDATE_POPUP_NAME, &m_open, ImGuiWindowFlags_NoCollapse)) {
+        if (!ImGuiUtils::BeginPopupModalEx(tr(UPDATE_POPUP_NAME), &m_open, ImGuiWindowFlags_NoCollapse)) {
             return;
         }
 
@@ -279,15 +287,15 @@ namespace gui {
 
         ImGui::BeginChild("##update_body", ImVec2(0, -footerH), ImGuiChildFlags_Borders);
 
-        std::string currentVer = std::format("Current version: {}", getCurrentVersion());
+        std::string currentVer = trFormat("Current version: {}", getCurrentVersion());
         ImGui::TextUnformatted(currentVer.c_str());
 
         ImGui::Spacing();
 
         if (m_isChecking) {
-            ImGui::TextUnformatted("Checking for updates...");
+            ImGui::TextUnformatted(tr("Checking for updates..."));
         } else if (!m_isCheckComplete) {
-            ImGui::TextUnformatted("Click the button below to check for updates.");
+            ImGui::TextUnformatted(tr("Click the button below to check for updates."));
         } else {
             // Take a consistent snapshot so the UI never reads a half-updated struct
             // that the network worker thread may still be writing.
@@ -303,14 +311,19 @@ namespace gui {
 
             const auto& sem = m_themeManager->semantic();
             if (!errMsg.empty()) {
-                ImGui::TextColored(sem.danger, "Error: %s", errMsg.c_str());
+                // errMsg is an English key produced by the worker thread -
+                // translate on the UI thread at the point of display.
+                const std::string errLine = std::string{tr("Error:")} + " " + tr(errMsg.c_str());
+                ImGui::TextColored(sem.danger, "%s", errLine.c_str());
             } else if (!noteMsg.empty()) {
-                ImGui::TextColored(sem.muted, "%s", noteMsg.c_str());
+                ImGui::TextColored(sem.muted, "%s", tr(noteMsg.c_str()));
             } else if (info.hasUpdate) {
-                ImGui::TextColored(sem.success, "New version available: %s", info.version.c_str());
-                ImGui::TextUnformatted(std::format("Released: {}", info.releaseDate).c_str());
+                const std::string updateLine =
+                    std::string{tr("New version available:")} + " " + info.version;
+                ImGui::TextColored(sem.success, "%s", updateLine.c_str());
+                ImGui::TextUnformatted(trFormat("Released: {}", info.releaseDate).c_str());
             } else {
-                ImGui::TextColored(sem.muted, "Your software is up to date!");
+                ImGui::TextColored(sem.muted, "%s", tr("Your software is up to date!"));
             }
         }
 
@@ -334,11 +347,11 @@ namespace gui {
             }
 
             if (!hasUpdate || !m_isCheckComplete) {
-                if (ImGuiUtils::SpinnerButton(UPDATE_POPUP_NAME, m_isChecking, ImVec2(actionBtnW, 0))) {
+                if (ImGuiUtils::SpinnerButton(tr(UPDATE_POPUP_NAME), m_isChecking, ImVec2(actionBtnW, 0))) {
                     checkForUpdates();
                 }
             } else {
-                if (ImGuiUtils::SpinnerButton("Download Update", false, ImVec2(actionBtnW, 0))) {
+                if (ImGuiUtils::SpinnerButton(tr("Download Update"), false, ImVec2(actionBtnW, 0))) {
                     // Use the snapshot: the worker may overwrite m_updateInfo
                     // between the frame read and this click handler.
                     if (!downloadUrl.empty()) {
@@ -351,7 +364,7 @@ namespace gui {
             ImGui::SetCursorPosX((windowWidth - okBtnW) * 0.5f);
         }
 
-        if (ImGui::Button("OK", ImVec2(okBtnW, 0))) {
+        if (ImGui::Button(tr("OK"), ImVec2(okBtnW, 0))) {
             {
                 std::lock_guard<std::mutex> lock(m_dataMutex);
                 close();
