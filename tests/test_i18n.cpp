@@ -245,6 +245,35 @@ TEST(ShippedCatalog, MenuStatusAndWindowTitleKeysArePresent) {
     }
 }
 
+// Wave 2 (T5): the welcome card and the About dialog. "Connect to Zemax..."
+// and "About" are shared with the menu bar keys above - listed again so a
+// rename in either place is caught here too.
+TEST(ShippedCatalog, WelcomeAndAboutKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kWave2Keys[] = {
+        // welcome card (gui_manager.cpp)
+        "Welcome to ZemaxDDEClient",
+        "Start Zemax, then connect to the DDE server.",
+        "Also in the menu: DDE > Connect to Zemax... (Ctrl+Shift+C).",
+        "Connect to Zemax...",
+        // About dialog (about_dialog.cpp)
+        "About",
+        "Version: {}",
+        "Built: {} {}",
+        "Advanced analysis of optical systems using parameters retrieved from Zemax via DDE (Dynamic Data Exchange)",
+        "GitHub Repository:",
+        "License:",
+        "Author:",
+        "Git commit:",
+        "OK",
+    };
+    for (const char* key : kWave2Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

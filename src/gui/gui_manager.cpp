@@ -17,6 +17,7 @@
 #include "app/config_path.h"
 #include "dde/dde_connection_manager.h"
 #include "dde/utils.h"
+#include "i18n/translator.h"
 #include "windows_dockable/dde_status.h"
 #include "logger/logger.h"
 
@@ -24,14 +25,21 @@
 #include "test_engine/test_engine.h"
 #endif
 
+using i18n::tr;
+
 namespace gui {
 namespace {
     // Welcome card texts: single source for the metrics helper and the
-    // content renderer.
+    // content renderer. The English source doubles as the translation key;
+    // the button label is rebuilt per call so measure and render see the
+    // same text within a frame (the icon prefix stays outside the key).
     constexpr const char* kWelcomeTitle = "Welcome to ZemaxDDEClient";
     constexpr const char* kWelcomeHint1 = "Start Zemax, then connect to the DDE server.";
     constexpr const char* kWelcomeHint2 = "Also in the menu: DDE > Connect to Zemax... (Ctrl+Shift+C).";
-    constexpr const char* kWelcomeButton = ICON_FA_PLUG " Connect to Zemax...";
+
+    std::string welcomeButtonLabel() {
+        return std::string{ICON_FA_PLUG " "} + tr("Connect to Zemax...");
+    }
 
     // "[Slot N]" suffix for detached plot titles: which DDE connection slot
     // supplied the plotted data. Two different contributors sort and join
@@ -506,13 +514,13 @@ void GuiManager::measureWelcome(WelcomeMetrics& m) const {
     m.wrap = ImGuiUtils::DpiScale(WELCOME_HINT_WRAP_WIDTH);
     m.gap = ImGuiUtils::DpiScale(WELCOME_ROW_GAP);
     m.icon = font->CalcTextSizeA(iconFont, FLT_MAX, 0.0f, ICON_FA_PLUG);
-    m.title = font->CalcTextSizeA(baseFont, FLT_MAX, 0.0f, kWelcomeTitle);
+    m.title = font->CalcTextSizeA(baseFont, FLT_MAX, 0.0f, tr(kWelcomeTitle));
     // Same measurement call chain as the TextUnformatted rendering below
     // (ImFontCalcTextSizeEx with a wrap width) so the rows center on what is
     // actually drawn.
-    m.hint1 = ImGui::CalcTextSize(kWelcomeHint1, nullptr, false, m.wrap);
-    m.hint2 = ImGui::CalcTextSize(kWelcomeHint2, nullptr, false, m.wrap);
-    m.button = ImVec2(ImGui::CalcTextSize(kWelcomeButton).x + ImGui::GetStyle().FramePadding.x * 2.0f,
+    m.hint1 = ImGui::CalcTextSize(tr(kWelcomeHint1), nullptr, false, m.wrap);
+    m.hint2 = ImGui::CalcTextSize(tr(kWelcomeHint2), nullptr, false, m.wrap);
+    m.button = ImVec2(ImGui::CalcTextSize(welcomeButtonLabel().c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f,
                       ImGui::GetFrameHeight());
 }
 
@@ -542,7 +550,7 @@ void GuiManager::renderWelcomeContent() {
     y += m.icon.y + m.gap;
 
     ImGui::SetCursorScreenPos(ImVec2(centerX - m.title.x * 0.5f, y));
-    ImGui::TextUnformatted(kWelcomeTitle);
+    ImGui::TextUnformatted(tr(kWelcomeTitle));
     y += m.title.y + m.gap;
 
     // Hint rows are centered independently (each on the card axis) instead of
@@ -557,14 +565,15 @@ void GuiManager::renderWelcomeContent() {
         ImGui::PopTextWrapPos();
         y += size.y + m.gap;
     };
-    renderHintRow(kWelcomeHint1, m.hint1);
-    renderHintRow(kWelcomeHint2, m.hint2);
+    renderHintRow(tr(kWelcomeHint1), m.hint1);
+    renderHintRow(tr(kWelcomeHint2), m.hint2);
     ImGui::PopStyleColor();
 
     ImGui::SetCursorScreenPos(ImVec2(centerX - m.button.x * 0.5f, y));
     ImGuiUtils::PushFilledButton(sem.successButton, sem.successButtonHover,
                                  sem.successButtonActive, sem.onAccent);
-    if (ImGui::Button(kWelcomeButton, m.button)) {
+    const std::string buttonLabel = welcomeButtonLabel();
+    if (ImGui::Button(buttonLabel.c_str(), m.button)) {
         openDdeConnect();
     }
     ImGuiUtils::PopFilledButton();
