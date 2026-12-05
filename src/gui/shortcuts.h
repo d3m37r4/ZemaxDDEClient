@@ -62,7 +62,7 @@ inline constexpr Entry kEntries[] = {
     {"shortcuts-help-alt", "Info", Key::Slash, Mod_Ctrl, "Ctrl+/", "Keyboard shortcuts help"},
     {"dde-connect", "DDE", Key::C, Mod_Ctrl | Mod_Shift, "Ctrl+Shift+C", "Connect to Zemax..."},
     {"dde-disconnect", "DDE", Key::D, Mod_Ctrl | Mod_Shift, "Ctrl+Shift+D", "Disconnect active DDE slot"},
-    {"target-next", "DDE", Key::F6, Mod_None, "F6", "Switch to next DDE target"},
+    {"target-next", "DDE", Key::F6, Mod_None, "F6", "Switch to next DDE slot"},
     {"target-slot-0", "DDE", Key::Digit1, Mod_Alt, "Alt+1", "Select DDE target [0]"},
     {"target-slot-1", "DDE", Key::Digit2, Mod_Alt, "Alt+2", "Select DDE target [1]"},
     {"close-popup", "Dialogs", Key::Escape, Mod_None, "Esc", "Close topmost dialog"},

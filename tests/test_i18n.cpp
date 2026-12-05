@@ -183,7 +183,7 @@ TEST(ShippedCatalog, AppearanceSectionKeysArePresent) {
 
     constexpr const char* kAppearanceKeys[] = {
         "Appearance",
-        "Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font.",
+        "Theme, language, scale and font apply immediately.",
         "Light",
         "Dark",
         "System",
@@ -219,7 +219,7 @@ TEST(ShippedCatalog, MenuStatusAndWindowTitleKeysArePresent) {
         "Connect to Zemax...",
         "Disconnect Active Slot",
         "Select Slot {}",
-        "Next Target",
+        "Next Slot",
         "View",
         "Help",
         "Check for Updates",

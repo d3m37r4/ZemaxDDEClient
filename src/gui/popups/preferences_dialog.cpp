@@ -365,7 +365,7 @@ namespace gui {
 
     void PreferencesDialog::renderSectionAppearance() {
         ImGuiUtils::SectionHeader(tr("Appearance"),
-            tr("Theme, language, scale and font apply immediately. Icons stay: they come from the bundled icon font."));
+            tr("Theme, language, scale and font apply immediately."));
 
         int mode = static_cast<int>(m_working.appearance.themeMode);
         // The icon stays outside the translation key: icon bytes in a JSON

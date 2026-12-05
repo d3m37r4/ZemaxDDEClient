@@ -123,7 +123,7 @@ namespace gui {
                             ImGui::PopStyleColor();
                         }
                     }
-                    if (ImGui::MenuItem(tr("Next Target"), "F6", false, connectedCount >= 2)) {
+                    if (ImGui::MenuItem(tr("Next Slot"), "F6", false, connectedCount >= 2)) {
                         if (m_onCycleTarget) m_onCycleTarget();
                     }
                 }
