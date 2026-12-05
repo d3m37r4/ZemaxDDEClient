@@ -346,6 +346,35 @@ TEST(ShippedCatalog, PopupWave1KeysArePresent) {
     }
 }
 
+// Wave 5 (T6, commit 2): connection lost, refresh failed and clean logs.
+// "Connection Lost", "OK" and "Cancel" are already covered by waves 1-2.
+TEST(ShippedCatalog, PopupWave2KeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kPopup2Keys[] = {
+        // connection_lost_dialog.cpp (the reason line is DDE diagnostics
+        // and stays English by design)
+        "Connection to Zemax has been lost.",
+        // gui_manager.cpp toasts
+        "Connection lost: {}",
+        "Zemax could not update the system",
+        // refresh_failed_dialog.cpp
+        "Zemax Could Not Update the System",
+        "Zemax returned \"-1\" for GetRefresh \xe2\x80\x94 the lens cannot be "
+        "updated, so the calculation was stopped.",
+        "Check the model in Zemax: glass catalogs, solves, multi-configuration "
+        "and surface parameters. Then run the calculation again.",
+        // clean_logs_confirm_dialog.cpp
+        "Clean Logs",
+        "This will delete all log files except the currently active log.",
+        "Clean",
+    };
+    for (const char* key : kPopup2Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

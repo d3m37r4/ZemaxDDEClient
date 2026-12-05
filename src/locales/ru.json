@@ -101,5 +101,14 @@
   "No releases found on Beta channel": "На бета-канале релизов не найдено",
   "No stable releases published yet": "Стабильные релизы ещё не опубликованы",
   "Malformed GitHub response": "Некорректный ответ GitHub",
-  "Failed to parse GitHub response": "Не удалось разобрать ответ GitHub"
+  "Failed to parse GitHub response": "Не удалось разобрать ответ GitHub",
+  "Connection to Zemax has been lost.": "Связь с Zemax потеряна.",
+  "Connection lost: {}": "Связь потеряна: {}",
+  "Zemax could not update the system": "Не удалось обновить систему в Zemax",
+  "Zemax Could Not Update the System": "Не удалось обновить систему в Zemax",
+  "Zemax returned \"-1\" for GetRefresh — the lens cannot be updated, so the calculation was stopped.": "Расчёт остановлен: Zemax не смог обновить данные оптической системы. Код ошибки: GetRefresh = -1.",
+  "Check the model in Zemax: glass catalogs, solves, multi-configuration and surface parameters. Then run the calculation again.": "Возможно, модель в Zemax некорректна. Проверьте каталоги стёкла, solves, мультиконфигурацию и параметры поверхности, затем повторите расчёт.",
+  "Clean Logs": "Очистить логи",
+  "This will delete all log files except the currently active log.": "Будут удалены все файлы логов, кроме текущего активного.",
+  "Clean": "Очистить"
 }

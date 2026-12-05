@@ -26,6 +26,7 @@
 #endif
 
 using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
 namespace {
@@ -136,7 +137,7 @@ namespace {
         if (m_refreshFailedDialog) {
             m_refreshFailedDialog->requestOpen(reason);
         }
-        notify::error("Zemax could not update the system");
+        notify::error(tr("Zemax could not update the system"));
     };
     m_profileService->onUpdateFailed = onUpdateFailed;
     m_irregularityMapService->onUpdateFailed = onUpdateFailed;
@@ -477,7 +478,7 @@ void GuiManager::renderConnectionLostPopup() {
         m_connectionLostDialog->open(reason);
         // Report the loss here, while the reason is still available: the state
         // transition below sees the already-cleared flag.
-        notify::error(std::format("Connection lost: {}", reason));
+        notify::error(trFormat("Connection lost: {}", reason));
     }
 
     if (m_connectionLostDialog) {
