@@ -375,6 +375,63 @@ TEST(ShippedCatalog, PopupWave2KeysArePresent) {
     }
 }
 
+// Wave 6 (T7, commit 1): the DDE status panel and the optical system info
+// panel. Unit strings (mm, µm, °C, atm) come from getUnitString() and stay
+// English by design - they are not keys here.
+TEST(ShippedCatalog, DockPanelWave1KeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kDock1Keys[] = {
+        // dde_status.cpp ("Connection Lost" and "Connected" are waves 1-2)
+        "Zemax DDE Status:",
+        "Disconnected",
+        "Active Target:",
+        "Switch target: F6 (next), Alt+1 / Alt+2 (direct)",
+        "Connect to another Zemax...",
+        "Disconnect from Zemax",
+        "Connect to Zemax",
+        // optical_system_info.cpp
+        "To get data, initialize a DDE connection with Zemax server.",
+        "Field data",
+        "X-Field",
+        "Y-Field",
+        "Wave data",
+        "Wavelength (μm)",
+        "Weight",
+        "Lens Name",
+        "File Name",
+        "Surfaces",
+        "Units",
+        "Stop Surface",
+        "Global Reference Surface",
+        "Fields",
+        "Wavelengths",
+        "Primary Wave",
+        "Non-Axial",
+        "Ray Aiming",
+        "Adjust Index",
+        "Temperature",
+        "Pressure",
+        "File",
+        "System",
+        "Fields & Waves",
+        "Settings",
+        "Environment",
+        "{} (Type {})",
+        "Axial",
+        "Yes",
+        "No",
+        "Off",
+        "Paraxial",
+        "Real",
+        "Unknown",
+    };
+    for (const char* key : kDock1Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {
