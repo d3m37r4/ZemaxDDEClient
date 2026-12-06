@@ -575,6 +575,130 @@ TEST(ShippedCatalog, PlotWindowsWave3KeysArePresent) {
     }
 }
 
+// The Preferences dialog: found untranslated during the live check after T8.
+// Every section, hint, footer button, toast and the locales row added there
+// passes these to tr(). Popup titles come from the constants so a reworded
+// title fails here. Deliberately not keys: DDE command names (GetName, GetSag,
+// ...), colormap names (Cool, Ocean, ...), unit suffixes (ms, MB, px) and the
+// interface scale presets.
+TEST(ShippedCatalog, PreferencesKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kPrefsKeys[] = {
+        // popup titles (gui/constants.h)
+        gui::PREFERENCES_POPUP_NAME,
+        gui::LAYOUT_RESET_POPUP_NAME,
+        // sidebar entries and section headers
+        "General",
+        "Appearance",
+        "DDE Connection",
+        "DDE Performance",
+        "Plot Settings",
+        "Updates",
+        "Logging",
+        "Files",
+        // General section
+        "These options take effect on the next application start.",
+        "Restore window layout on startup",
+        "When enabled, windows and their minimized states from the previous "
+        "session are restored on the next start; when disabled, the layout "
+        "starts fresh.",
+        "Show Welcome window on startup",
+        "The card appears only at application start. Closing it hides it for "
+        "the rest of the session; it is not listed in the View menu.",
+        "Default layout",
+        "Save the current window arrangement and reuse it later.",
+        "Apply the saved default layout on startup",
+        "When enabled, the application starts with your saved layout instead "
+        "of restoring the previous session's layout.",
+        "Save current layout as default",
+        "Reset layout to factory...",
+        "Reset restores the factory docking and panel visibility; the saved "
+        "default layout is kept.",
+        // layout reset confirmation (inside Preferences)
+        "This resets the window layout to the factory default.",
+        "Your saved default layout (if any) is kept.",
+        // DDE Connection section
+        "New values apply to subsequent requests only.",
+        "Connection",
+        "Connection timeout",
+        "Max retry count",
+        "Max concurrent connections",
+        // DDE Performance section (panel names reused from the dock waves)
+        "Per-request timeout overrides (ms).",
+        "Optical System Information",
+        "Surface Profile Inspector",
+        "Irregularity Map",
+        // Plot Settings section
+        "Visual style for new plots.",
+        "Show grid by default",
+        "Line weight (px)",
+        "Marker size (px)",
+        "3D Map",
+        "Default color palettes for surface irregularity maps.",
+        "Deviation Map",
+        "Highlight worst",
+        // Updates section
+        "Applied on Save. \"Check for updates now\" uses the selection above.",
+        "Check for updates on startup",
+        "Update channel",
+        "Stable",
+        "Beta",
+        "Stable checks the latest full release only \xe2\x80\x94 "
+        "pre-releases (b, rc) are ignored; until one is published the check "
+        "reports \"No stable releases published yet\". Beta checks the "
+        "newest release of any kind, including pre-releases.",
+        "Check for updates now",
+        // Logging section
+        "Applied on Save: startup visibility, file logging, rotation and "
+        "what gets recorded.",
+        "Show logs window on startup",
+        "Applies only when \"Restore window layout on startup\" (General) is "
+        "disabled; otherwise the previous session's layout decides.",
+        "Enable file logging",
+        "Max log file size (MB)",
+        "Log folder size warning threshold (MB)",
+        "Current log folder size",
+        "Clean logs",
+        "What to record",
+        "Applied on Save. Errors, warnings and timeouts are always recorded, "
+        "whatever is ticked here.",
+        "Application [APP]",
+        "DDE connection & errors [DDE]",
+        "DDE request/response traffic [DDE]",
+        "Per-request submit, send and receive lines. A single map calculation "
+        "issues thousands of requests, so this is where most of the noise "
+        "comes from.",
+        "Interface [GUI]",
+        "Services (initial load, profile, map)",
+        "Settings & updates",
+        // Files section (incl. the locales row added with this wave)
+        "Configuration file locations (read-only).",
+        "ImGui Layout",
+        "Window Layout",
+        "Application Settings",
+        "Log Folder",
+        "Locales Folder",
+        // footer
+        "Save",
+        "Discard all changes and restore factory defaults.",
+        "Discard all changes and revert to the last saved values. Closes the "
+        "dialog.",
+        "Persist the current values to settings.json. Closes the dialog.",
+        // toasts and the font warning
+        "Settings saved",
+        "Settings applied, but the file could not be written",
+        "Preferences reset to defaults",
+        "Log folder cleaned: {} file(s) deleted",
+        "No log files to clean",
+        "Font '{}' has no Cyrillic glyphs \xe2\x80\x94 using Segoe UI",
+    };
+    for (const char* key : kPrefsKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

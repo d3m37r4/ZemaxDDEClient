@@ -1,6 +1,7 @@
 #include "gui/popups/preferences_dialog.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cfloat>
 #include <cmath>
@@ -21,6 +22,7 @@
 #include "logger/logger.h"
 
 using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
 
@@ -95,19 +97,33 @@ namespace gui {
     } // namespace
 
     namespace {
-        /// Sidebar entries and the width measurement share one list: the old
-        /// hand-written width array missed the icons and the Logging entry, so
-        /// long labels could clip at larger font scales.
-        constexpr const char* kSidebarLabels[] = {
-            ICON_FA_SLIDERS " General",
-            ICON_FA_PALETTE " Appearance",
-            ICON_FA_PLUG " DDE Connection",
-            ICON_FA_GAUGE_HIGH " DDE Performance",
-            ICON_FA_CHART_LINE " Plot Settings",
-            ICON_FA_ARROW_UP " Updates",
-            ICON_FA_FILE_LINES " Logging",
-            ICON_FA_FOLDER " Files",
+        /// Sidebar entries: icons stay outside the translation keys, the text
+        /// goes through tr() at the point of use - the labels are rebuilt
+        /// every frame so a language switch is picked up (tr() pointers must
+        /// not be cached across frames).
+        struct SidebarEntry {
+            const char* icon;
+            const char* key;
         };
+        constexpr SidebarEntry kSidebarEntries[] = {
+            {ICON_FA_SLIDERS,    "General"},
+            {ICON_FA_PALETTE,    "Appearance"},
+            {ICON_FA_PLUG,       "DDE Connection"},
+            {ICON_FA_GAUGE_HIGH, "DDE Performance"},
+            {ICON_FA_CHART_LINE, "Plot Settings"},
+            {ICON_FA_ARROW_UP,   "Updates"},
+            {ICON_FA_FILE_LINES, "Logging"},
+            {ICON_FA_FOLDER,     "Files"},
+        };
+
+        std::array<std::string, IM_ARRAYSIZE(kSidebarEntries)> sidebarLabels() {
+            std::array<std::string, IM_ARRAYSIZE(kSidebarEntries)> out;
+            for (size_t i = 0; i < out.size(); ++i) {
+                out[i] = std::string{kSidebarEntries[i].icon} + " " +
+                         tr(kSidebarEntries[i].key);
+            }
+            return out;
+        }
     }
 
     PreferencesDialog::PreferencesDialog(SettingsManager& settings) noexcept
@@ -142,8 +158,8 @@ namespace gui {
         // drop it here so the combo never shows a font that is not in use.
         if (!m_working.appearance.fontPath.empty() &&
             !fonts::hasCyrillic(m_working.appearance.fontPath)) {
-            notify::warning("Font '" + m_working.appearance.fontPath +
-                            "' has no Cyrillic glyphs — using Segoe UI");
+            notify::warning(trFormat("Font '{}' has no Cyrillic glyphs — using Segoe UI",
+                                     m_working.appearance.fontPath));
             m_working.appearance.fontPath.clear();
         }
         m_open = true;
@@ -180,8 +196,13 @@ namespace gui {
     }
 
     void PreferencesDialog::render() {
-        if (m_open && !ImGui::IsPopupOpen(PREFERENCES_POPUP_NAME)) {
-            ImGui::OpenPopup(PREFERENCES_POPUP_NAME);
+        // The translated title doubles as the popup label; ### pins the popup
+        // ID to the constant so switching the language inside the dialog (the
+        // Language combo lives here) does not reopen it under a new ID.
+        const std::string popupName =
+            std::string{tr(PREFERENCES_POPUP_NAME)} + "###" + PREFERENCES_POPUP_NAME;
+        if (m_open && !ImGui::IsPopupOpen(popupName.c_str())) {
+            ImGui::OpenPopup(popupName.c_str());
         }
 
         ImGuiUtils::CenterNextWindow();
@@ -189,7 +210,7 @@ namespace gui {
         ImGuiUtils::SetDpiScaledWindowSize(PREFERENCES_POPUP_DEFAULT_SIZE);
 
         const bool wasOpen = m_wasOpen;
-        if (!ImGuiUtils::BeginPopupModalEx(PREFERENCES_POPUP_NAME, &m_open, ImGuiWindowFlags_NoCollapse)) {
+        if (!ImGuiUtils::BeginPopupModalEx(popupName.c_str(), &m_open, ImGuiWindowFlags_NoCollapse)) {
             // Fully closed. If it was visible and no action (Save/Cancel) did
             // it, the user hit X or Esc: revert the working copy like Cancel.
             if (wasOpen && !m_open && !m_closedByAction) {
@@ -207,17 +228,18 @@ namespace gui {
             m_closedByAction = true;
         }
 
-        // Recompute on font/DPI change: CalcTextSize follows the active scale,
-        // while a stale cached width used to clip the labels.
-        const float sidebarFontSize = ImGui::GetFontSize();
-        if (m_sidebarWidth <= 0.0f || m_sidebarFontSize != sidebarFontSize) {
-            float maxW = 0.0f;
-            for (const char* label : kSidebarLabels) {
-                maxW = std::max(maxW, ImGui::CalcTextSize(label).x);
-            }
-            m_sidebarWidth = maxW + ImGui::GetStyle().FramePadding.x * 2.0f
-                + ImGuiUtils::DpiScale(PREFS_SIDEBAR_EXTRA_PAD);
-            m_sidebarFontSize = sidebarFontSize;
+        // Content width follows the font scale and the language: a label
+        // change (translation) re-seats the sidebar like a scale change does,
+        // while a width the user dragged is kept until then.
+        float maxW = 0.0f;
+        for (const std::string& label : sidebarLabels()) {
+            maxW = std::max(maxW, ImGui::CalcTextSize(label.c_str()).x);
+        }
+        const float contentW = maxW + ImGui::GetStyle().FramePadding.x * 2.0f
+            + ImGuiUtils::DpiScale(PREFS_SIDEBAR_EXTRA_PAD);
+        if (m_sidebarWidth <= 0.0f || m_contentWidth != contentW) {
+            m_sidebarWidth = contentW;
+            m_contentWidth = contentW;
         }
 
         const float footerH    = ImGui::GetFrameHeightWithSpacing();
@@ -248,31 +270,36 @@ namespace gui {
         m_cleanLogsConfirmDialog->render();
 
         // Layout factory reset confirmation (nested inside Preferences).
-        if (m_confirmResetLayout && !ImGui::IsPopupOpen(LAYOUT_RESET_POPUP_NAME)) {
-            ImGui::OpenPopup(LAYOUT_RESET_POPUP_NAME);
+        // No language controls inside, so a plain tr() (popup ID changes with
+        // the language, both calls see the same value within a frame).
+        const std::string layoutPopupName = tr(LAYOUT_RESET_POPUP_NAME);
+        if (m_confirmResetLayout && !ImGui::IsPopupOpen(layoutPopupName.c_str())) {
+            ImGui::OpenPopup(layoutPopupName.c_str());
         }
         ImGuiUtils::CenterNextWindow();
         ImGuiUtils::SetDpiScaledWindowConstraints(RESET_CONFIRM_POPUP_MIN_SIZE.x,
                                                   RESET_CONFIRM_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(RESET_CONFIRM_POPUP_DEFAULT_SIZE);
-        if (ImGuiUtils::BeginPopupModalEx(LAYOUT_RESET_POPUP_NAME, nullptr,
+        if (ImGuiUtils::BeginPopupModalEx(layoutPopupName.c_str(), nullptr,
                                           ImGuiWindowFlags_NoCollapse)) {
             ImGui::BeginChild("##reset_layout_body", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()),
                               ImGuiChildFlags_Borders);
-            ImGui::TextUnformatted("This resets the window layout to the factory default.");
-            ImGui::TextUnformatted("Your saved default layout (if any) is kept.");
+            ImGui::TextUnformatted(tr("This resets the window layout to the factory default."));
+            ImGui::TextUnformatted(tr("Your saved default layout (if any) is kept."));
             ImGui::EndChild();
 
             const float cancelBtnW = ImGuiUtils::DpiScale(BASE_POPUP_BUTTON_WIDTH);
             const float resetBtnW = ImGuiUtils::DpiScale(BASE_POPUP_BUTTON_WIDTH);
             const float totalW = cancelBtnW + resetBtnW + ImGui::GetStyle().ItemSpacing.x;
             ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - totalW) * 0.5f);
-            if (ImGui::Button(ICON_FA_XMARK " Cancel", ImVec2(cancelBtnW, 0))) {
+            const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + tr("Cancel");
+            if (ImGui::Button(cancelLabel.c_str(), ImVec2(cancelBtnW, 0))) {
                 m_confirmResetLayout = false;
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(ICON_FA_ROTATE_LEFT " Reset", ImVec2(resetBtnW, 0))) {
+            const std::string resetLabel = std::string{ICON_FA_ROTATE_LEFT " "} + tr("Reset");
+            if (ImGui::Button(resetLabel.c_str(), ImVec2(resetBtnW, 0))) {
                 m_confirmResetLayout = false;
                 if (m_onResetLayout) {
                     m_onResetLayout();
@@ -280,7 +307,7 @@ namespace gui {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
-        } else if (m_confirmResetLayout && !ImGui::IsPopupOpen(LAYOUT_RESET_POPUP_NAME)) {
+        } else if (m_confirmResetLayout && !ImGui::IsPopupOpen(layoutPopupName.c_str())) {
             // Closed via Esc: drop the pending request so it does not reopen.
             m_confirmResetLayout = false;
         }
@@ -289,12 +316,13 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSidebar() {
-        static_assert(IM_ARRAYSIZE(kSidebarLabels) == static_cast<int>(Section::Count),
+        static_assert(IM_ARRAYSIZE(kSidebarEntries) == static_cast<int>(Section::Count),
                       "Add a sidebar label for every section");
 
+        const auto labels = sidebarLabels();
         for (int i = 0; i < static_cast<int>(Section::Count); ++i) {
             const bool selected = (static_cast<int>(m_section) == i);
-            if (ImGui::Selectable(kSidebarLabels[i], selected)) {
+            if (ImGui::Selectable(labels[i].c_str(), selected)) {
                 m_section = static_cast<Section>(i);
             }
         }
@@ -318,35 +346,38 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionGeneral() {
-        ImGuiUtils::SectionHeader("General", "These options take effect on the next application start.");
+        ImGuiUtils::SectionHeader(tr("General"),
+            tr("These options take effect on the next application start."));
 
-        ImGui::Checkbox("Restore window layout on startup", &m_working.general.restoreWindowLayout);
+        ImGui::Checkbox(tr("Restore window layout on startup"), &m_working.general.restoreWindowLayout);
         // The flag gates full restore of the previous session's window layout
         // (panel visibility + minimized state + floating rects); when off, only
         // the dedicated "Show logs window on startup" preference is applied.
         ImGuiUtils::HintText(
-            "When enabled, windows and their minimized states from the previous session "
-            "are restored on the next start; when disabled, the layout starts fresh.");
+            tr("When enabled, windows and their minimized states from the previous session "
+               "are restored on the next start; when disabled, the layout starts fresh."));
 
-        ImGui::Checkbox("Show Welcome window on startup", &m_working.general.showWelcomeOnStartup);
+        ImGui::Checkbox(tr("Show Welcome window on startup"), &m_working.general.showWelcomeOnStartup);
         ImGuiUtils::HintText(
-            "The card appears only at application start. Closing it hides it for the rest "
-            "of the session; it is not listed in the View menu.");
+            tr("The card appears only at application start. Closing it hides it for the rest "
+               "of the session; it is not listed in the View menu."));
 
         // Same block gap as before every other section bar.
         ImGuiUtils::SpacingY(0.5f);
 
-        ImGuiUtils::SectionHeader("Default layout",
-                                  "Save the current window arrangement and reuse it later.");
-        ImGui::Checkbox("Apply the saved default layout on startup",
+        ImGuiUtils::SectionHeader(tr("Default layout"),
+            tr("Save the current window arrangement and reuse it later."));
+        ImGui::Checkbox(tr("Apply the saved default layout on startup"),
                         &m_working.general.applyDefaultLayoutOnStartup);
         ImGui::SameLine();
         ImGuiUtils::HelpMarker(
-            "When enabled, the application starts with your saved layout instead of "
-            "restoring the previous session's layout.");
+            tr("When enabled, the application starts with your saved layout instead of "
+               "restoring the previous session's layout."));
 
         ImGui::BeginDisabled(!m_onSaveLayout);
-        if (ImGui::Button(ICON_FA_FLOPPY_DISK " Save current layout as default")) {
+        const std::string saveLayoutLabel =
+            std::string{ICON_FA_FLOPPY_DISK " "} + tr("Save current layout as default");
+        if (ImGui::Button(saveLayoutLabel.c_str())) {
             m_onSaveLayout();
         }
         ImGui::EndDisabled();
@@ -354,13 +385,15 @@ namespace gui {
         ImGui::SameLine();
 
         ImGui::BeginDisabled(!m_onResetLayout);
-        if (ImGui::Button(ICON_FA_ROTATE_LEFT " Reset layout to factory...")) {
+        const std::string resetLayoutLabel =
+            std::string{ICON_FA_ROTATE_LEFT " "} + tr("Reset layout to factory...");
+        if (ImGui::Button(resetLayoutLabel.c_str())) {
             m_confirmResetLayout = true;
         }
         ImGui::EndDisabled();
         ImGuiUtils::HintText(
-            "Reset restores the factory docking and panel visibility; the saved default "
-            "layout is kept.");
+            tr("Reset restores the factory docking and panel visibility; the saved default "
+               "layout is kept."));
     }
 
     void PreferencesDialog::renderSectionAppearance() {
@@ -430,8 +463,8 @@ namespace gui {
             // leave the combo showing a font that is not actually used.
             if (!m_working.appearance.fontPath.empty() &&
                 !fonts::hasCyrillic(m_working.appearance.fontPath)) {
-                notify::warning("Font '" + m_working.appearance.fontPath +
-                                "' has no Cyrillic glyphs — using Segoe UI");
+                notify::warning(trFormat("Font '{}' has no Cyrillic glyphs — using Segoe UI",
+                                         m_working.appearance.fontPath));
                 m_working.appearance.fontPath.clear();
             }
             applyWorkingTheme();
@@ -444,7 +477,8 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionDDE() {
-        ImGuiUtils::SectionHeader("DDE Connection", "New values apply to subsequent requests only.");
+        ImGuiUtils::SectionHeader(tr("DDE Connection"),
+            tr("New values apply to subsequent requests only."));
 
         auto inputMs = [](const char* label, const char* id, int* value) -> bool {
             ImGui::TextUnformatted(label);
@@ -469,12 +503,12 @@ namespace gui {
         };
 
         if (ImGui::BeginChild("##dde_conn", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
-            ImGui::TextUnformatted("Connection");
+            ImGui::TextUnformatted(tr("Connection"));
             ImGui::Spacing();
             bool changed = false;
-            changed |= inputMs("Connection timeout", "##d timeout", &m_working.dde.connectionTimeoutMs);
-            changed |= inputInt("Max retry count", "##d retry", &m_working.dde.maxRetryCount);
-            changed |= inputInt("Max concurrent connections", "##d conns", &m_working.dde.maxConnections);
+            changed |= inputMs(tr("Connection timeout"), "##d timeout", &m_working.dde.connectionTimeoutMs);
+            changed |= inputInt(tr("Max retry count"), "##d retry", &m_working.dde.maxRetryCount);
+            changed |= inputInt(tr("Max concurrent connections"), "##d conns", &m_working.dde.maxConnections);
             if (changed) {
                 m_working.dde.maxRetryCount = std::clamp(
                     m_working.dde.maxRetryCount, app::kMinRetries, app::kMaxRetries);
@@ -487,7 +521,8 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionDDEPerformance() {
-        ImGuiUtils::SectionHeader("DDE Performance", "Per-request timeout overrides (ms).");
+        ImGuiUtils::SectionHeader(tr("DDE Performance"),
+            tr("Per-request timeout overrides (ms)."));
 
         auto inputMs = [](const char* label, const char* id, int* value) -> bool {
             ImGui::TextUnformatted(label);
@@ -505,8 +540,9 @@ namespace gui {
         bool changed = false;
 
         if (ImGui::BeginChild("##perf_initdata", ImVec2(0, ImGui::GetFrameHeightWithSpacing() * 8), ImGuiChildFlags_Borders)) {
-            ImGui::TextUnformatted("Optical System Info");
+            ImGui::TextUnformatted(tr("Optical System Information"));
             ImGui::Spacing();
+            // The GetName/GetFile/... labels are DDE command names and stay English.
             changed |= inputMs("GetName",        "##t GetName",        &m_working.dde.getNameTimeoutMs);
             changed |= inputMs("GetFile",        "##t GetFile",        &m_working.dde.getFileTimeoutMs);
             changed |= inputMs("GetSystem",      "##t GetSystem",      &m_working.dde.getSystemTimeoutMs);
@@ -519,7 +555,7 @@ namespace gui {
         ImGui::Spacing();
 
         if (ImGui::BeginChild("##perf_profile", ImVec2(0, ImGui::GetFrameHeightWithSpacing() * 4), ImGuiChildFlags_Borders)) {
-            ImGui::TextUnformatted("Surface Profile Inspector");
+            ImGui::TextUnformatted(tr("Surface Profile Inspector"));
             ImGui::Spacing();
             changed |= inputMs("GetSurfaceData", "##t P GetSurf", &m_working.dde.getSurfaceDataProfileTimeoutMs);
             changed |= inputMs("GetSag",         "##t P GetSag",  &m_working.dde.getSagProfileTimeoutMs);
@@ -529,7 +565,7 @@ namespace gui {
         ImGui::Spacing();
 
         if (ImGui::BeginChild("##perf_map", ImVec2(0, ImGui::GetFrameHeightWithSpacing() * 4), ImGuiChildFlags_Borders)) {
-            ImGui::TextUnformatted("Irregularity Map");
+            ImGui::TextUnformatted(tr("Irregularity Map"));
             ImGui::Spacing();
             changed |= inputMs("GetSurfaceData", "##t M GetSurf", &m_working.dde.getSurfaceDataMapTimeoutMs);
             changed |= inputMs("GetSag",         "##t M GetSag",  &m_working.dde.getSagMapTimeoutMs);
@@ -540,18 +576,18 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionPlotSettings() {
-        ImGuiUtils::SectionHeader("Plot Settings", "Visual style for new plots.");
+        ImGuiUtils::SectionHeader(tr("Plot Settings"), tr("Visual style for new plots."));
 
-        if (ImGui::Checkbox("Show grid by default", &m_working.plot.showGridByDefault)) {
+        if (ImGui::Checkbox(tr("Show grid by default"), &m_working.plot.showGridByDefault)) {
             applyWorkingPlot();
         }
 
-        if (ImGui::SliderFloat("Line weight (px)", &m_working.plot.lineWeight,
+        if (ImGui::SliderFloat(tr("Line weight (px)"), &m_working.plot.lineWeight,
                                app::kMinLineWeight, app::kMaxLineWeight, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
             applyWorkingPlot();
         }
 
-        if (ImGui::SliderFloat("Marker size (px)", &m_working.plot.markerSize,
+        if (ImGui::SliderFloat(tr("Marker size (px)"), &m_working.plot.markerSize,
                                app::kMinMarkerSize, app::kMaxMarkerSize, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
             applyWorkingPlot();
         }
@@ -559,17 +595,20 @@ namespace gui {
         // Same block gap as before every other section bar.
         ImGuiUtils::SpacingY(0.5f);
 
-        ImGuiUtils::SectionHeader("3D Map", "Default color palettes for surface irregularity maps.");
+        ImGuiUtils::SectionHeader(tr("3D Map"),
+            tr("Default color palettes for surface irregularity maps."));
 
+        // Colormap names match kColormapNames and stay English by design.
         constexpr const char* cmapNames[] = { "Cool", "Aqua-Purple", "Ocean", "Aurora" };
 
-        ImGui::TextUnformatted("Irregularity Map");
+        ImGui::TextUnformatted(tr("Irregularity Map"));
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
         if (ImGui::Combo("##cmap_surface", &m_working.map.defaultColormapSurface, cmapNames, IM_ARRAYSIZE(cmapNames))) {
             applyWorkingMap();
         }
         ImGui::SameLine();
-        if (ImGui::Checkbox("Highlight worst##s", &m_working.map.highlightWorstSurface)) {
+        const std::string worstSurfaceLabel = std::string{tr("Highlight worst")} + "##s";
+        if (ImGui::Checkbox(worstSurfaceLabel.c_str(), &m_working.map.highlightWorstSurface)) {
             applyWorkingMap();
         }
         ImGui::SameLine();
@@ -579,13 +618,14 @@ namespace gui {
 
         ImGui::Spacing();
 
-        ImGui::TextUnformatted("Deviation Map");
+        ImGui::TextUnformatted(tr("Deviation Map"));
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_COMBO_WIDTH));
         if (ImGui::Combo("##cmap_deviation", &m_working.map.defaultColormapDeviation, cmapNames, IM_ARRAYSIZE(cmapNames))) {
             applyWorkingMap();
         }
         ImGui::SameLine();
-        if (ImGui::Checkbox("Highlight worst##d", &m_working.map.highlightWorstDeviation)) {
+        const std::string worstDeviationLabel = std::string{tr("Highlight worst")} + "##d";
+        if (ImGui::Checkbox(worstDeviationLabel.c_str(), &m_working.map.highlightWorstDeviation)) {
             applyWorkingMap();
         }
         ImGui::SameLine();
@@ -595,31 +635,33 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionUpdates() {
-        ImGuiUtils::SectionHeader("Updates",
-            "Applied on Save. \"Check for updates now\" uses the selection above.");
+        ImGuiUtils::SectionHeader(tr("Updates"),
+            tr("Applied on Save. \"Check for updates now\" uses the selection above."));
 
-        ImGui::Checkbox("Check for updates on startup", &m_working.updates.autoCheckOnStartup);
+        ImGui::Checkbox(tr("Check for updates on startup"), &m_working.updates.autoCheckOnStartup);
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Update channel");
+        ImGui::TextUnformatted(tr("Update channel"));
         int channel = static_cast<int>(m_working.updates.channel);
-        if (ImGui::RadioButton("Stable", &channel, static_cast<int>(app::UpdateChannel::Stable))) {
+        if (ImGui::RadioButton(tr("Stable"), &channel, static_cast<int>(app::UpdateChannel::Stable))) {
             m_working.updates.channel = app::UpdateChannel::Stable;
         }
-        if (ImGui::RadioButton("Beta",   &channel, static_cast<int>(app::UpdateChannel::Beta))) {
+        if (ImGui::RadioButton(tr("Beta"),   &channel, static_cast<int>(app::UpdateChannel::Beta))) {
             m_working.updates.channel = app::UpdateChannel::Beta;
         }
         ImGuiUtils::HintText(
-            "Stable checks the latest full release only — pre-releases (b, rc) are "
-            "ignored; until one is published the check reports \"No stable releases "
-            "published yet\". Beta checks the newest release of any kind, including "
-            "pre-releases.");
+            tr("Stable checks the latest full release only — pre-releases (b, rc) are "
+               "ignored; until one is published the check reports \"No stable releases "
+               "published yet\". Beta checks the newest release of any kind, including "
+               "pre-releases."));
 
         ImGui::Spacing();
         if (auto* checker = m_settings.getUpdateChecker()) {
             ImGui::TextUnformatted(
-                std::format("Current version: {}", checker->getCurrentVersion()).c_str());
-            if (ImGui::Button(ICON_FA_ARROW_ROTATE_RIGHT " Check for updates now")) {
+                trFormat("Current version: {}", checker->getCurrentVersion()).c_str());
+            const std::string checkNowLabel =
+                std::string{ICON_FA_ARROW_ROTATE_RIGHT " "} + tr("Check for updates now");
+            if (ImGui::Button(checkNowLabel.c_str())) {
                 // The radios above are a working copy; push them so the check
                 // runs on the channel just picked (Cancel reverts this).
                 m_settings.applyUpdates(m_working.updates);
@@ -627,23 +669,27 @@ namespace gui {
             }
 
             // The result stays in the section: a modal opened from here would
-            // compete with Preferences for the same popup-stack level.
+            // compete with Preferences for the same popup-stack level. The
+            // messages are English keys or raw diagnostics: tr() at the point
+            // of use, same as in the update dialog.
             const auto status = checker->getStatus();
             const auto& sem = m_themeManager->semantic();
             if (status.checking) {
-                ImGui::TextUnformatted("Checking for updates...");
+                ImGui::TextUnformatted(tr("Checking for updates..."));
             } else if (status.complete) {
                 if (!status.error.empty()) {
-                    ImGui::TextColored(sem.danger, "Error: %s", status.error.c_str());
+                    const std::string errLine =
+                        std::string{tr("Error:")} + " " + tr(status.error.c_str());
+                    ImGui::TextColored(sem.danger, "%s", errLine.c_str());
                 } else if (!status.info.empty()) {
-                    ImGui::TextColored(sem.muted, "%s", status.info.c_str());
+                    ImGui::TextColored(sem.muted, "%s", tr(status.info.c_str()));
                 } else if (status.hasUpdate) {
-                    ImGui::TextColored(sem.success, "New version available: %s",
-                                       status.version.c_str());
-                    ImGui::TextUnformatted(
-                        std::format("Released: {}", status.releaseDate).c_str());
+                    const std::string updateLine =
+                        std::string{tr("New version available:")} + " " + status.version;
+                    ImGui::TextColored(sem.success, "%s", updateLine.c_str());
+                    ImGui::TextUnformatted(trFormat("Released: {}", status.releaseDate).c_str());
                 } else {
-                    ImGui::TextColored(sem.muted, "Your software is up to date!");
+                    ImGui::TextColored(sem.muted, "%s", tr("Your software is up to date!"));
                 }
             }
             // Nothing yet before the first check: the button above says it all.
@@ -651,18 +697,18 @@ namespace gui {
     }
 
     void PreferencesDialog::renderSectionLogging() {
-        ImGuiUtils::SectionHeader("Logging",
-            "Applied on Save: startup visibility, file logging, rotation and "
-            "what gets recorded.");
+        ImGuiUtils::SectionHeader(tr("Logging"),
+            tr("Applied on Save: startup visibility, file logging, rotation and "
+               "what gets recorded."));
 
-        ImGui::Checkbox("Show logs window on startup", &m_working.logging.showLogsOnStartup);
+        ImGui::Checkbox(tr("Show logs window on startup"), &m_working.logging.showLogsOnStartup);
         ImGuiUtils::HintText(
-            "Applies only when \"Restore window layout on startup\" (General) is disabled; "
-            "otherwise the previous session's layout decides.");
-        ImGui::Checkbox("Enable file logging", &m_working.logging.enableFileLogging);
+            tr("Applies only when \"Restore window layout on startup\" (General) is disabled; "
+               "otherwise the previous session's layout decides."));
+        ImGui::Checkbox(tr("Enable file logging"), &m_working.logging.enableFileLogging);
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Max log file size (MB)");
+        ImGui::TextUnformatted(tr("Max log file size (MB)"));
         ImGui::SameLine(ImGuiUtils::DpiScale(PREFS_LABEL_COLUMN));
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_FIELD_WIDTH));
         ImGui::InputInt("##logFileSizeMB", &m_working.logging.logFileSizeMB, 0, 0);
@@ -672,7 +718,7 @@ namespace gui {
             m_working.logging.logFileSizeMB, app::kMinFileSizeMB, app::kMaxFileSizeMB);
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Log folder size warning threshold (MB)");
+        ImGui::TextUnformatted(tr("Log folder size warning threshold (MB)"));
         ImGui::SameLine(ImGuiUtils::DpiScale(PREFS_LABEL_COLUMN));
         ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(PREFS_FIELD_WIDTH));
         ImGui::InputInt("##logFolderThresholdMB", &m_working.logging.logFolderSizeThresholdMB, 0, 0);
@@ -681,13 +727,14 @@ namespace gui {
             app::kMinFolderThresholdMB, app::kMaxFolderThresholdMB);
 
         ImGui::Spacing();
-        ImGui::TextUnformatted("Current log folder size");
+        ImGui::TextUnformatted(tr("Current log folder size"));
         ImGui::SameLine(ImGuiUtils::DpiScale(PREFS_LABEL_COLUMN));
         ImGui::TextUnformatted(app::getLogFolderSize().c_str());
         ImGui::SameLine();
         const auto& sem = m_themeManager->semantic();
         ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-        if (ImGui::Button(ICON_FA_BROOM " Clean logs")) {
+        const std::string cleanLogsLabel = std::string{ICON_FA_BROOM " "} + tr("Clean logs");
+        if (ImGui::Button(cleanLogsLabel.c_str())) {
             m_cleanLogsConfirmDialog->open();
         }
         ImGuiUtils::PopFilledButton();
@@ -695,23 +742,23 @@ namespace gui {
         // Same block gap as before every other section bar.
         ImGuiUtils::SpacingY(0.5f);
 
-        ImGuiUtils::SectionHeader("What to record",
-            "Applied on Save. Errors, warnings and timeouts are always recorded, "
-            "whatever is ticked here.");
-        ImGui::Checkbox("Application [APP]", &m_working.logging.recordApp);
-        ImGui::Checkbox("DDE connection & errors [DDE]", &m_working.logging.recordDdeConnection);
-        ImGui::Checkbox("DDE request/response traffic [DDE]", &m_working.logging.recordDdeTraffic);
+        ImGuiUtils::SectionHeader(tr("What to record"),
+            tr("Applied on Save. Errors, warnings and timeouts are always recorded, "
+               "whatever is ticked here."));
+        ImGui::Checkbox(tr("Application [APP]"), &m_working.logging.recordApp);
+        ImGui::Checkbox(tr("DDE connection & errors [DDE]"), &m_working.logging.recordDdeConnection);
+        ImGui::Checkbox(tr("DDE request/response traffic [DDE]"), &m_working.logging.recordDdeTraffic);
         ImGuiUtils::HintText(
-            "Per-request submit, send and receive lines. A single map calculation "
-            "issues thousands of requests, so this is where most of the noise comes from.");
-        ImGui::Checkbox("Interface [GUI]", &m_working.logging.recordGui);
-        ImGui::Checkbox("Services (initial load, profile, map)",
+            tr("Per-request submit, send and receive lines. A single map calculation "
+               "issues thousands of requests, so this is where most of the noise comes from."));
+        ImGui::Checkbox(tr("Interface [GUI]"), &m_working.logging.recordGui);
+        ImGui::Checkbox(tr("Services (initial load, profile, map)"),
                         &m_working.logging.recordServices);
-        ImGui::Checkbox("Settings & updates", &m_working.logging.recordSettingsUpdates);
+        ImGui::Checkbox(tr("Settings & updates"), &m_working.logging.recordSettingsUpdates);
     }
 
     void PreferencesDialog::renderSectionFiles() {
-        ImGuiUtils::SectionHeader("Files", "Configuration file locations (read-only).");
+        ImGuiUtils::SectionHeader(tr("Files"), tr("Configuration file locations (read-only)."));
 
         const auto& sem = m_themeManager->semantic();
         auto pathRow = [&sem](const char* label, const char* inputId, const char* copyId, const char* path) {
@@ -725,10 +772,11 @@ namespace gui {
             ImGui::Spacing();
         };
 
-        pathRow("ImGui Layout",         "##path_imgui",    ICON_FA_COPY "##copy_imgui",    app::getImguiIniPath());
-        pathRow("Window Layout",        "##path_window",   ICON_FA_COPY "##copy_window",   app::getWindowStatePath());
-        pathRow("Application Settings", "##path_settings", ICON_FA_COPY "##copy_settings", app::getSettingsJsonPath());
-        pathRow("Log Folder",           "##path_log",      ICON_FA_COPY "##copy_log",      app::getLogFolderPath());
+        pathRow(tr("ImGui Layout"),         "##path_imgui",    ICON_FA_COPY "##copy_imgui",    app::getImguiIniPath());
+        pathRow(tr("Window Layout"),        "##path_window",   ICON_FA_COPY "##copy_window",   app::getWindowStatePath());
+        pathRow(tr("Application Settings"), "##path_settings", ICON_FA_COPY "##copy_settings", app::getSettingsJsonPath());
+        pathRow(tr("Log Folder"),           "##path_log",      ICON_FA_COPY "##copy_log",      app::getLogFolderPath());
+        pathRow(tr("Locales Folder"),       "##path_locales",  ICON_FA_COPY "##copy_locales",  app::getLocalesPath());
     }
 
     void PreferencesDialog::renderFooter() {
@@ -738,34 +786,37 @@ namespace gui {
 
         const auto& sem = m_themeManager->semantic();
 
-        if (ImGui::Button(ICON_FA_ROTATE_LEFT " Reset", ImVec2(resetBtnW, 0))) {
+        const std::string resetLabel = std::string{ICON_FA_ROTATE_LEFT " "} + tr("Reset");
+        if (ImGui::Button(resetLabel.c_str(), ImVec2(resetBtnW, 0))) {
             m_resetConfirmDialog->open();
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Discard all changes and restore factory defaults.");
+            ImGui::SetTooltip("%s", tr("Discard all changes and restore factory defaults."));
         }
 
         const float groupWidth = cancelBtnW + saveBtnW + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SameLine(ImGui::GetContentRegionAvail().x - groupWidth);
 
-        if (ImGui::Button(ICON_FA_XMARK " Cancel", ImVec2(cancelBtnW, 0))) {
+        const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + tr("Cancel");
+        if (ImGui::Button(cancelLabel.c_str(), ImVec2(cancelBtnW, 0))) {
             onCancel();
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Discard all changes and revert to the last saved values. Closes the dialog.");
+            ImGui::SetTooltip("%s", tr("Discard all changes and revert to the last saved values. Closes the dialog."));
         }
 
         ImGui::SameLine();
 
         {
             ImGuiUtils::PushFilledButton(sem.successButton, sem.successButtonHover, sem.successButtonActive, sem.onAccent);
-            if (ImGui::Button(ICON_FA_FLOPPY_DISK " Save", ImVec2(saveBtnW, 0))) {
+            const std::string saveLabel = std::string{ICON_FA_FLOPPY_DISK " "} + tr("Save");
+            if (ImGui::Button(saveLabel.c_str(), ImVec2(saveBtnW, 0))) {
                 onSave();
             }
             ImGuiUtils::PopFilledButton();
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Persist the current values to settings.json. Closes the dialog.");
+            ImGui::SetTooltip("%s", tr("Persist the current values to settings.json. Closes the dialog."));
         }
     }
 
@@ -796,9 +847,9 @@ namespace gui {
         m_closedByAction = true;
         close();
         if (saved) {
-            notify::success("Settings saved");
+            notify::success(tr("Settings saved"));
         } else {
-            notify::error("Settings applied, but the file could not be written");
+            notify::error(tr("Settings applied, but the file could not be written"));
         }
     }
 
@@ -816,7 +867,7 @@ namespace gui {
     void PreferencesDialog::onReset() {
         m_working = app::AppSettings::defaults();
         m_settings.apply(m_working);
-        notify::info("Preferences reset to defaults");
+        notify::info(tr("Preferences reset to defaults"));
     }
 
     void PreferencesDialog::onCleanLogs() {
@@ -825,9 +876,9 @@ namespace gui {
             m_logger->addLog("[APP] Cleaned log folder: " + std::to_string(deleted) + " file(s) deleted");
         }
         if (deleted > 0) {
-            notify::success(std::format("Log folder cleaned: {} file(s) deleted", deleted));
+            notify::success(trFormat("Log folder cleaned: {} file(s) deleted", deleted));
         } else {
-            notify::info("No log files to clean");
+            notify::info(tr("No log files to clean"));
         }
     }
 
