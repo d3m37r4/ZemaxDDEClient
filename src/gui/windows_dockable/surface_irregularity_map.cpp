@@ -9,11 +9,15 @@
 #include "gui/imgui_utils.h"
 #include "gui/notifications.h"
 #include "gui/windows_dockable/calc_form_common.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "logger/logger.h"
 #include "lib/imgui/imgui.h"
 #include "lib/implot/implot.h"
 #include "lib/implot3d/implot3d.h"
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     void GuiManager::renderSurfaceIrregularityMap() {
@@ -33,11 +37,13 @@ namespace gui {
             "Type", "Semi-diameter", "Diameter"
         };
         float maxLabelWidth = 0.0f;
+        // Measure the translated labels: a Russian one can be wider and would
+        // clip in the fixed label column.
         for (auto* l : dataLabels)
-            maxLabelWidth = std::max(maxLabelWidth, ImGui::CalcTextSize(l).x);
+            maxLabelWidth = std::max(maxLabelWidth, ImGui::CalcTextSize(tr(l)).x);
         maxLabelWidth += cp * 2.0f;
 
-        ImGuiUtils::SectionHeader("Nominal surface parameters");
+        ImGuiUtils::SectionHeader(tr("Nominal surface parameters"));
         forms::RenderFrozenHint(m_irregularityMapService->getNominalCalcSlot(), hdrActiveIdx);
 
         ImGui::BeginChild(
@@ -53,13 +59,13 @@ namespace gui {
 
             if (nominal.isValid() && nominal.id == state.nominalSurfaceIndex) {
                 ImGuiUtils::BeginPropertyGrid("##NominalData", maxLabelWidth);
-                ImGuiUtils::PropertyGridRow("Optical system", nominal.fileName.c_str());
-                ImGuiUtils::PropertyGridRow("Surface", std::to_string(nominal.id).c_str());
-                ImGuiUtils::PropertyGridRow("Sampling", std::to_string(nominal.sampling).c_str());
-                ImGuiUtils::PropertyGridRow("Angle", std::format("{}°", nominal.angle).c_str());
-                ImGuiUtils::PropertyGridRow("Type", nominal.type.c_str());
-                ImGuiUtils::PropertyGridRow("Semi-diameter", std::format("{:.3f} {}", nominal.semiDiameter, getUnitString(nominal.units)).c_str());
-                ImGuiUtils::PropertyGridRow("Diameter", std::format("{:.3f} {}", nominal.diameter(), getUnitString(nominal.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Optical system"), nominal.fileName.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Surface"), std::to_string(nominal.id).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Sampling"), std::to_string(nominal.sampling).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{}°", nominal.angle).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Type"), nominal.type.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Semi-diameter"), std::format("{:.3f} {}", nominal.semiDiameter, getUnitString(nominal.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Diameter"), std::format("{:.3f} {}", nominal.diameter(), getUnitString(nominal.units)).c_str());
                 ImGuiUtils::EndPropertyGrid();
 
                 int nominalCalcSlotV = m_irregularityMapService->getNominalCalcSlot();
@@ -68,8 +74,9 @@ namespace gui {
                 ImGui::BeginDisabled(nominalFrozenV);
                 forms::RenderCalcBanner(TaskSource::NominalSurfaceProfile, "Nominal Profile", m_uiOpMonitor, sem.warning);
                 if (nominalFrozenV) {
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        nominalCalcSlotV);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", nominalCalcSlotV);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
                 ImGui::EndDisabled();
 
@@ -77,14 +84,16 @@ namespace gui {
                 // buttons stays the same whatever they show.
                 ImGuiUtils::SpacingY(0.25f);
 
-                if (ImGui::Button(ICON_FA_FILE_EXPORT " Export TXT")) {
+                const std::string exportLabel = std::string{ICON_FA_FILE_EXPORT " "} + tr("Export TXT");
+                if (ImGui::Button(exportLabel.c_str())) {
                     m_profileService->saveCrossSectionToFile(nominal);
                 }
 
                 ImGui::SameLine();
 
                 ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-                if (ImGui::Button(ICON_FA_TRASH " Clear data")) {
+                const std::string clearLabel = std::string{ICON_FA_TRASH " "} + tr("Clear data");
+                if (ImGui::Button(clearLabel.c_str())) {
                     m_irregularityMapService->m_nominalSurfaceData.clear();
                 }
                 ImGuiUtils::PopFilledButton();
@@ -131,8 +140,9 @@ namespace gui {
 
                 if (nominalFrozen) {
                     forms::RenderCalcBanner(form, m_uiOpMonitor, sem.warning);
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        nominalCalcSlot);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", nominalCalcSlot);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
 
                 ImGui::EndDisabled();
@@ -156,7 +166,7 @@ namespace gui {
                             m_irregularityMapService->onNominalCalculationComplete = [this, units, fileName]() {
                                 m_irregularityMapService->m_nominalSurfaceData.units = units;
                                 m_irregularityMapService->m_nominalSurfaceData.fileName = fileName;
-                                notify::success("Nominal surface data ready");
+                                notify::success(tr("Nominal surface data ready"));
                             };
                             m_irregularityMapService->startCalculation(state.nominalSurfaceIndex, state.nominalSampling, state.nominalAngle, TaskSource::NominalSurfaceProfile);
                         }
@@ -173,7 +183,7 @@ namespace gui {
         ImGuiUtils::SpacingY(0.5f);
         ImGui::EndChild();
 
-        ImGuiUtils::SectionHeader("Toleranced surface parameters");
+        ImGuiUtils::SectionHeader(tr("Toleranced surface parameters"));
         forms::RenderFrozenHint(m_irregularityMapService->getMapCalcSlot(), hdrActiveIdx);
 
         ImGui::BeginChild(
@@ -196,22 +206,25 @@ namespace gui {
                     state.tolerancedAngleStep, state.tolerancedSampling);
 
                 ImGuiUtils::BeginPropertyGrid("##TolerancedData", maxLabelWidth);
-                ImGuiUtils::PropertyGridRow("Optical system", optSys.fileName.c_str());
-                ImGuiUtils::PropertyGridRow("Surface", std::to_string(state.tolerancedSurfaceIndex).c_str());
-                ImGuiUtils::PropertyGridRow("Sampling", std::to_string(state.tolerancedSampling).c_str());
-                ImGuiUtils::PropertyGridRow("Angle step", std::format("{}°", state.tolerancedAngleStep).c_str());
-                ImGuiUtils::PropertyGridRow("Sections", std::to_string(plan.sections).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Optical system"), optSys.fileName.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Surface"), std::to_string(state.tolerancedSurfaceIndex).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Sampling"), std::to_string(state.tolerancedSampling).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Angle step"), std::format("{}°", state.tolerancedAngleStep).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Sections"), std::to_string(plan.sections).c_str());
                 ImGuiUtils::EndPropertyGrid();
                 ImGuiUtils::SpacingY(0.25f);
 
-                if (ImGui::Button(ICON_FA_CHART_LINE " Show 3D surface map")) {
+                const std::string showMapLabel =
+                    std::string{ICON_FA_CHART_LINE " "} + tr("Show 3D surface map");
+                if (ImGui::Button(showMapLabel.c_str())) {
                     m_irregularityMapService->m_showTolerancedSurfaceMap = true;
                 }
 
                 ImGui::SameLine();
 
                 ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-                if (ImGui::Button(ICON_FA_TRASH " Clear data")) {
+                const std::string clearMapLabel = std::string{ICON_FA_TRASH " "} + tr("Clear data");
+                if (ImGui::Button(clearMapLabel.c_str())) {
                     m_irregularityMapService->clearData();
                     m_irregularityMapService->m_showTolerancedSurfaceMap = false;
                     m_irregularityMapService->m_showDeviationSurfaceMap = false;
@@ -259,25 +272,26 @@ namespace gui {
 
                 const app::compute::MapPlan plan = app::compute::planSurfaceMap(
                     state.tolerancedAngleStep, state.tolerancedSampling);
-                ImGui::TextUnformatted("Number of sections:");
+                ImGui::TextUnformatted(tr("Number of sections:"));
                 ImGui::SameLine();
                 ImGui::TextUnformatted(std::to_string(plan.sections).c_str());
                 ImGui::SameLine();
                 ImGui::TextDisabled("·");
                 ImGui::SameLine();
-                ImGui::TextUnformatted("Estimated DDE requests:");
+                ImGui::TextUnformatted(tr("Estimated DDE requests:"));
                 ImGui::SameLine();
                 ImGui::TextUnformatted(gui::formatCount(plan.estimatedRequests).c_str());
                 if (plan.adjusted) {
                     ImGui::TextColored(sem.warning, "%s",
-                        std::format("Angle step raised to {:.3f}° to stay within the request budget",
+                        trFormat("Angle step raised to {:.3f}° to stay within the request budget",
                             plan.stepDeg).c_str());
                 }
 
                 if (mapFrozen) {
                     forms::RenderCalcBanner(form, m_uiOpMonitor, sem.warning);
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        mapCalcSlot);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", mapCalcSlot);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
 
                 ImGui::EndDisabled();
@@ -297,7 +311,7 @@ namespace gui {
                             m_irregularityMapService->m_frozenMapOpticalSystem = m_zemaxDDEClient->getOpticalSystemData();
                         }
                         m_irregularityMapService->onMapCalculationComplete = [this]() {
-                            notify::success(std::format("Surface map ready: {} sections",
+                            notify::success(trFormat("Surface map ready: {} sections",
                                 m_irregularityMapService->getProfiles().size()));
                         };
                         m_irregularityMapService->startMapCalculation(state.tolerancedSurfaceIndex, state.tolerancedSampling, state.tolerancedAngleStep);
@@ -305,7 +319,7 @@ namespace gui {
                     [&]() {
                         m_irregularityMapService->cancelMapCalculation();
                         m_irregularityMapService->onMapCalculationComplete = nullptr;
-                        notify::info("Surface map calculation cancelled");
+                        notify::info(tr("Surface map calculation cancelled"));
                     });
             }
         }
@@ -321,7 +335,7 @@ namespace gui {
                 m_irregularityMapService->getMapCalcSlot(),
                 TaskSource::SurfaceIrregularityMap);
 
-            ImGuiUtils::SectionHeader("Analysis");
+            ImGuiUtils::SectionHeader(tr("Analysis"));
             // Same air under the bar as the property grids give their rows
             // (CellPadding.y): this section opens with plain text, which would
             // otherwise stick to the bar.
@@ -330,27 +344,32 @@ namespace gui {
             ImGui::BeginDisabled(calculating);
 
             const auto& profiles = m_irregularityMapService->getProfiles();
-            ImGui::Text(std::format("Sections available for analysis: {} ({:.1f}° step, {} pts each)",
+            ImGui::Text(trFormat("Sections available for analysis: {} ({:.1f}° step, {} pts each)",
                 profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
 
             auto& maxPV = m_irregularityMapService->getMaxPVResult();
             bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid() && !maxPV.has_value();
 
             ImGui::BeginDisabled(!canCalculate);
-            if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS " Find MaxPV (Profile deviation)")) {
+            const std::string findLabel =
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV (Profile deviation)");
+            if (ImGui::Button(findLabel.c_str())) {
                 m_irregularityMapService->calculateDeviations();
             }
             ImGui::EndDisabled();
 
             if (maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid()) {
                 ImGui::Spacing();
-                ImGui::TextUnformatted("Maximum P-V section:");
-                ImGui::Text(std::format("  Angle: {:.2f}°", maxPV->angle).c_str());
-                ImGui::Text(std::format("  Peak (P):  {:.6f} mm", maxPV->peak).c_str());
-                ImGui::Text(std::format("  Valley (V): {:.6f} mm", maxPV->valley).c_str());
+                ImGui::TextUnformatted(tr("Maximum P-V section:"));
+                ImGui::Text(trFormat("  Angle: {:.2f}°", maxPV->angle).c_str());
+                ImGui::Text(trFormat("  Peak (P):  {:.6f} mm", maxPV->peak).c_str());
+                ImGui::Text(trFormat("  Valley (V): {:.6f} mm", maxPV->valley).c_str());
+                // "P-V" is a term and stays as-is, so this line has no key.
                 ImGui::Text(std::format("  P-V:       {:.6f} mm", maxPV->pv).c_str());
 
-                if (ImGui::Button(ICON_FA_CHART_LINE " Show worst profile")) {
+                const std::string worstLabel =
+                    std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
+                if (ImGui::Button(worstLabel.c_str())) {
                     for (const auto& p : profiles) {
                         if (std::abs(p.angle - maxPV->angle) < 0.01) {
                             m_irregularityMapService->m_worstProfileData = p;
@@ -362,7 +381,9 @@ namespace gui {
 
                 ImGui::SameLine();
 
-                if (ImGui::Button(ICON_FA_CHART_LINE " Show deviation graphic")) {
+                const std::string deviationLabel =
+                    std::string{ICON_FA_CHART_LINE " "} + tr("Show deviation graphic");
+                if (ImGui::Button(deviationLabel.c_str())) {
                     if (!m_irregularityMapService->m_worstProfileData.isValid()) {
                         for (const auto& p : profiles) {
                             if (std::abs(p.angle - maxPV->angle) < 0.01) {
@@ -378,7 +399,9 @@ namespace gui {
             ImGui::Spacing();
 
             ImGui::BeginDisabled(!m_irregularityMapService->m_nominalSurfaceData.isValid() || !maxPV.has_value());
-            if (ImGui::Button(ICON_FA_CHART_LINE " Show 3D deviation map")) {
+            const std::string deviationMapLabel =
+                std::string{ICON_FA_CHART_LINE " "} + tr("Show 3D deviation map");
+            if (ImGui::Button(deviationMapLabel.c_str())) {
                 m_irregularityMapService->m_showDeviationSurfaceMap = true;
             }
             ImGui::EndDisabled();
@@ -386,7 +409,8 @@ namespace gui {
             ImGui::SameLine();
 
             ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-            if (ImGui::Button(ICON_FA_TRASH " Clear all")) {
+            const std::string clearAllLabel = std::string{ICON_FA_TRASH " "} + tr("Clear all");
+            if (ImGui::Button(clearAllLabel.c_str())) {
                 m_irregularityMapService->m_nominalSurfaceData.clear();
                 m_irregularityMapService->clearData();
                 m_irregularityMapService->m_showTolerancedSurfaceMap = false;

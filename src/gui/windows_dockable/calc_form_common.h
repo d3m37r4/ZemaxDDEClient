@@ -23,31 +23,33 @@
 #include "gui/imgui_utils.h"
 #include "gui/theme_manager.h"
 #include "gui/ui_operation_monitor.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "lib/imgui/imgui.h"
 
 namespace gui::forms {
 
 /// Tooltip for the Sampling field (identical for all four forms).
-inline const char* SamplingTooltip() {
-    static const std::string text = std::format(
+/// Returned by value: trFormat() builds a fresh string so the text follows
+/// a runtime language switch.
+inline std::string SamplingTooltip() {
+    return i18n::trFormat(
         "Total number of sample points across the full surface diameter (min={}, max={}).\n"
         "Automatically rounded up to the nearest odd number to ensure a center point at r=0.\n"
         "Higher values = smoother profile, slower calculation.",
         app::compute::MIN_SAG_SAMPLING, app::compute::MAX_SAG_SAMPLING);
-    return text.c_str();
 }
 
 /// Tooltip for the Angle field.
 inline const char* AngleTooltip() {
-    return "Orientation angle in degrees relative to the local x axis.";
+    return i18n::tr("Orientation angle in degrees relative to the local x axis.");
 }
 
 /// Tooltip for the irregularity map Angle step field.
 inline const char* AngleStepTooltip() {
-    return "Angular step between cross-section profiles in degrees.\n"
-           "Profiles span 180° (each profile gives two opposite radial lines).\n"
-           "Smaller step = more sections, smoother 3D surface, slower calculation.";
+    return i18n::tr("Angular step between cross-section profiles in degrees.\n"
+                    "Profiles span 180° (each profile gives two opposite radial lines).\n"
+                    "Smaller step = more sections, smoother 3D surface, slower calculation.");
 }
 
 /// Data of one calculation form: what to show and what to do.
@@ -88,8 +90,8 @@ inline void RenderFrozenHint(int calcSlot, int activeSlot) {
     if (calcSlot < 0 || calcSlot == activeSlot) return;
     ImGui::SameLine();
     ImGuiUtils::HelpMarker(
-        "Frozen form: values were captured from the slot where the calculation started. "
-        "Switch target (F6) to edit, or Cancel the running calculation.");
+        i18n::tr("Frozen form: values were captured from the slot where the calculation started. "
+                 "Switch target (F6) to edit, or Cancel the running calculation."));
 }
 
 /// Calculation progress banner.
@@ -98,7 +100,9 @@ inline void RenderCalcBanner(app::models::TaskSource source, const char* label,
     auto progress = monitor.getTaskProgress(source);
     if (!progress) return;
     int pct = progress->totalSteps > 0 ? (progress->currentStep * 100 / progress->totalSteps) : 0;
-    ImGui::TextColored(color, "%s — calculation in progress on slot %d: %d%%", label, progress->clientSlot, pct);
+    const std::string line = i18n::trFormat("{} — calculation in progress on slot {}: {}%",
+                                            i18n::tr(label), progress->clientSlot, pct);
+    ImGui::TextColored(color, "%s", line.c_str());
 }
 
 /// Progress banner built from the form data.
@@ -112,7 +116,7 @@ inline void RenderCalcBanner(const CalcFormContext& ctx, gui::UiOperationMonitor
 ///                  while the form is editable and the limit is known.
 inline void RenderSurfaceField(const CalcFormContext& ctx, const ImVec4& danger, const ImVec4& warning,
                                 bool clampNow) {
-    ImGui::TextUnformatted("Surface number:");
+    ImGui::TextUnformatted(i18n::tr("Surface number:"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     const bool flash = ImGuiUtils::AdjustedFlashActive(*ctx.surfaceAdjustedAt);
@@ -126,13 +130,13 @@ inline void RenderSurfaceField(const CalcFormContext& ctx, const ImVec4& danger,
         // The hint travels with the clamp: for the surface count it is shown
         // only while the form is editable.
         ImGuiUtils::AdjustedHint(flash,
-            std::format("Adjusted to 0-{}", ctx.maxSurfaces).c_str(), warning);
+            i18n::trFormat("Adjusted to 0-{}", ctx.maxSurfaces).c_str(), warning);
     }
 }
 
 /// "Sampling:" field - integer, odd values only, MIN/MAX_SAG_SAMPLING limits.
 inline void RenderSamplingField(const CalcFormContext& ctx, const ImVec4& danger, const ImVec4& warning) {
-    ImGui::TextUnformatted("Sampling:");
+    ImGui::TextUnformatted(i18n::tr("Sampling:"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     const bool flash = ImGuiUtils::AdjustedFlashActive(*ctx.samplingAdjustedAt);
@@ -149,9 +153,9 @@ inline void RenderSamplingField(const CalcFormContext& ctx, const ImVec4& danger
     app::ClampWithFeedback(*ctx.samplingValue,
                            app::compute::MIN_SAG_SAMPLING, app::compute::MAX_SAG_SAMPLING);
     ImGui::SameLine();
-    ImGuiUtils::HelpMarker(SamplingTooltip());
+    ImGuiUtils::HelpMarker(SamplingTooltip().c_str());
     ImGuiUtils::AdjustedHint(flash,
-        std::format("Adjusted to {}-{} (odd)",
+        i18n::trFormat("Adjusted to {}-{} (odd)",
             app::compute::MIN_SAG_SAMPLING, app::compute::MAX_SAG_SAMPLING).c_str(), warning);
 }
 
@@ -160,7 +164,7 @@ inline void RenderAngleField(const CalcFormContext& ctx, const ImVec4& danger, c
     const bool isStep = ctx.angleIsStep;
     const double min = isStep ? app::compute::MIN_ANGLE_STEP_DEG : gui::MIN_ANGLE;
     const double max = isStep ? app::compute::MAX_ANGLE_STEP_DEG : gui::MAX_ANGLE;
-    ImGui::TextUnformatted(isStep ? "Angle step:" : "Angle:");
+    ImGui::TextUnformatted(isStep ? i18n::tr("Angle step:") : i18n::tr("Angle:"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     const bool flash = ImGuiUtils::AdjustedFlashActive(*ctx.angleAdjustedAt);
@@ -178,8 +182,8 @@ inline void RenderAngleField(const CalcFormContext& ctx, const ImVec4& danger, c
     ImGuiUtils::HelpMarker(isStep ? AngleStepTooltip() : AngleTooltip());
     // Hint strings preserved in their original spacing.
     const std::string hint = isStep
-        ? std::format("Adjusted to {}-{}", min, max)
-        : std::format("Adjusted to {} - {}", min, max);
+        ? i18n::trFormat("Adjusted to {}-{}", min, max)
+        : i18n::trFormat("Adjusted to {} - {}", min, max);
     ImGuiUtils::AdjustedHint(flash, hint.c_str(), warning);
 }
 
@@ -193,8 +197,8 @@ inline void RenderCalcForm(const CalcFormContext& ctx, const ImVec4& danger, con
 
     {
         // The path always exists while a file is open; empty means no DDE client.
-        std::string display = ctx.opticalSystem.empty() ? "Not connected" : ctx.opticalSystem;
-        ImGui::TextUnformatted("Optical system:");
+        std::string display = ctx.opticalSystem.empty() ? i18n::tr("Not connected") : ctx.opticalSystem;
+        ImGui::TextUnformatted(i18n::tr("Optical system:"));
         ImGui::SameLine();
         // Fixed width (as in Preferences -> Files): a long path is clipped
         // inside the field and can be scrolled with the cursor to the end.
@@ -231,12 +235,15 @@ inline void RenderCalcForm(const CalcFormContext& ctx, const ImVec4& danger, con
 inline void RenderResultActions(const CalcFormContext& ctx, gui::UiOperationMonitor& monitor,
                                 const SemanticPalette& sem, bool ddeInitialized, int activeSlot,
                                 std::function<void()> onStart, std::function<void()> onCancel) {
-    const std::string actionLabel = std::string{ctx.actionIcon} + " " + ctx.actionLabel;
+    const std::string actionLabel =
+        std::string{ctx.actionIcon} + " " + i18n::tr(ctx.actionLabel);
     if (ctx.frozen || ctx.onActiveSlot) {
-        ImGuiUtils::SpinnerButton("Processing...", true);
+        ImGuiUtils::SpinnerButton(i18n::tr("Processing..."), true);
         ImGui::SameLine();
         ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-        if (ImGui::Button(ICON_FA_XMARK " Cancel")) {
+        // The icon stays outside the translation key.
+        const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + i18n::tr("Cancel");
+        if (ImGui::Button(cancelLabel.c_str())) {
             onCancel();
         }
         ImGuiUtils::PopFilledButton();
@@ -246,7 +253,7 @@ inline void RenderResultActions(const CalcFormContext& ctx, gui::UiOperationMoni
         ImGui::Button(actionLabel.c_str());
         ImGuiUtils::PopFilledButton();
         if (ImGui::BeginItemTooltip()) {
-            ImGui::TextUnformatted("Another calculation is in progress on this slot");
+            ImGui::TextUnformatted(i18n::tr("Another calculation is in progress on this slot"));
             ImGui::EndTooltip();
         }
         ImGui::EndDisabled();

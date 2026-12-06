@@ -432,6 +432,91 @@ TEST(ShippedCatalog, DockPanelWave1KeysArePresent) {
     }
 }
 
+// Wave 7 (T7, commit 2): the Surface Profile Inspector and the Surface
+// Irregularity Map panels together with their shared calculation form
+// (calc_form_common.h). Unit suffixes (mm, µm, °C) and the degree sign stay
+// inside the keys but are never translated away.
+TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kDock2Keys[] = {
+        // calc_form_common.h - shared calculation form
+        "Total number of sample points across the full surface diameter (min={}, max={}).\n"
+        "Automatically rounded up to the nearest odd number to ensure a center point at r=0.\n"
+        "Higher values = smoother profile, slower calculation.",
+        "Orientation angle in degrees relative to the local x axis.",
+        "Angular step between cross-section profiles in degrees.\n"
+        "Profiles span 180° (each profile gives two opposite radial lines).\n"
+        "Smaller step = more sections, smoother 3D surface, slower calculation.",
+        "Frozen form: values were captured from the slot where the calculation started. "
+        "Switch target (F6) to edit, or Cancel the running calculation.",
+        "{} — calculation in progress on slot {}: {}%",
+        "Surface number:",
+        "Adjusted to 0-{}",
+        "Sampling:",
+        "Adjusted to {}-{} (odd)",
+        "Angle step:",
+        "Angle:",
+        "Adjusted to {}-{}",
+        "Adjusted to {} - {}",
+        "Not connected",
+        "Optical system:",
+        "Processing...",
+        "Another calculation is in progress on this slot",
+        // surface_profile_inspector.cpp
+        "Optical system",
+        "Surface",
+        "Sampling",
+        "Angle",
+        "Type",
+        "Semi-diameter",
+        "Diameter",
+        "Nominal surface parameters",
+        "Toleranced surface parameters",
+        "Surface profile analysis results",
+        "Frozen on slot {}: switch target (F6) or Cancel below.",
+        "Export TXT",
+        "Show profile graphic",
+        "Clear data",
+        "Nominal Profile",
+        "Toleranced Profile",
+        "Get nominal surface data",
+        "Copy toleranced surface settings",
+        "Get toleranced surface data",
+        "Copy nominal surface settings",
+        "Show comparison graphic",
+        "Show deviation graphic",
+        "Nominal profile ready: {} points",
+        "Toleranced profile ready: {} points",
+        // surface_irregularity_map.cpp (shared keys listed above)
+        "Angle step",
+        "Sections",
+        "Show 3D surface map",
+        "Surface Map",
+        "Calculate Surface Map",
+        "Number of sections:",
+        "Estimated DDE requests:",
+        "Angle step raised to {:.3f}° to stay within the request budget",
+        "Analysis",
+        "Sections available for analysis: {} ({:.1f}° step, {} pts each)",
+        "Find MaxPV (Profile deviation)",
+        "Maximum P-V section:",
+        "  Angle: {:.2f}°",
+        "  Peak (P):  {:.6f} mm",
+        "  Valley (V): {:.6f} mm",
+        "Show worst profile",
+        "Show 3D deviation map",
+        "Clear all",
+        "Nominal surface data ready",
+        "Surface map ready: {} sections",
+        "Surface map calculation cancelled",
+    };
+    for (const char* key : kDock2Keys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {
