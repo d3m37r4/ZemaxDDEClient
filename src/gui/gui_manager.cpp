@@ -47,9 +47,9 @@ namespace {
     // with "+"; unknown slots (-1) produce no tag.
     std::string slotTag(int a, int b = -1) {
         if (a < 0 && b < 0) return {};
-        if (a < 0) return std::format(" [Slot {}]", b);
-        if (b < 0 || b == a) return std::format(" [Slot {}]", a);
-        return std::format(" [Slot {}+{}]", std::min(a, b), std::max(a, b));
+        if (a < 0) return trFormat(" [Slot {}]", b);
+        if (b < 0 || b == a) return trFormat(" [Slot {}]", a);
+        return trFormat(" [Slot {}+{}]", std::min(a, b), std::max(a, b));
     }
 } // namespace
 
@@ -241,29 +241,29 @@ void GuiManager::render() {
 
         if (m_profileService->m_showTolerancedProfileWindow) {
             if (tolSurface.isValid()) {
-                std::string title = std::format("Toleranced Surface Profile ({}°, {} pts){}",
+                std::string title = trFormat("Toleranced Surface Profile ({}°, {} pts){}",
                     tolSurface.angle, tolSurface.sampling, slotTag(tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showTolerancedProfileWindow, "plot:ShowTolerancedProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot("Toleranced", tolSurface, ImVec2(-1, -1));
+                    m_profileService->renderSurfaceProfilePlot(tr("Toleranced"), tolSurface, ImVec2(-1, -1));
                 });
             }
         }
 
         if (m_profileService->m_showNominalProfileWindow) {
             if (nomSurface.isValid()) {
-                std::string title = std::format("Nominal Surface Profile ({}°, {} pts){}",
+                std::string title = trFormat("Nominal Surface Profile ({}°, {} pts){}",
                     nomSurface.angle, nomSurface.sampling, slotTag(nomSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showNominalProfileWindow, "plot:ShowNominalProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot("Nominal", nomSurface, ImVec2(-1, -1));
+                    m_profileService->renderSurfaceProfilePlot(tr("Nominal"), nomSurface, ImVec2(-1, -1));
                 });
             }
         }
 
         if (m_profileService->m_showComparisonProfileWindow) {
             if (nomSurface.isValid() && tolSurface.isValid()) {
-                std::string title = std::format("Surface Profile Comparison{}",
+                std::string title = trFormat("Surface Profile Comparison{}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showComparisonProfileWindow, "plot:ShowComparisonProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
@@ -274,7 +274,7 @@ void GuiManager::render() {
 
         if (m_profileService->m_showDeviationProfileWindow) {
             if (nomSurface.isValid() && tolSurface.isValid()) {
-                std::string title = std::format("Surface Profile Irregularity (PV){}",
+                std::string title = trFormat("Surface Profile Irregularity (PV){}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showDeviationProfileWindow, "plot:ShowDeviationProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
@@ -289,7 +289,7 @@ void GuiManager::render() {
 
         if (mapService->m_showTolerancedSurfaceMap) {
             if (mapService->hasData()) {
-                std::string title = std::format("Surface Map 3D{}",
+                std::string title = trFormat("Surface Map 3D{}",
                     slotTag(mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showTolerancedSurfaceMap, "plot:ShowTolerancedSurfaceMap", [&]() {
                     m_profileService->renderToolbar(mapUnits, true,
@@ -306,7 +306,7 @@ void GuiManager::render() {
 
         if (mapService->m_showDeviationSurfaceMap) {
             if (mapService->hasData() && mapService->m_nominalSurfaceData.isValid()) {
-                std::string title = std::format("Surface Deviation Map 3D{}",
+                std::string title = trFormat("Surface Deviation Map 3D{}",
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showDeviationSurfaceMap, "plot:ShowDeviationSurfaceMap", [&]() {
@@ -324,12 +324,12 @@ void GuiManager::render() {
 
         if (mapService->m_showWorstSectionProfile) {
             if (mapService->m_worstProfileData.isValid()) {
-                std::string title = std::format("Worst Section Profile{}",
+                std::string title = trFormat("Worst Section Profile{}",
                     slotTag(mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionProfile, "plot:ShowWorstSectionProfile", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
                     auto& wp = mapService->m_worstProfileData;
-                    std::string title = std::format("Worst Section ({}°, {} pts)", wp.angle, wp.sampling);
+                    std::string title = trFormat("Worst Section ({}°, {} pts)", wp.angle, wp.sampling);
                     m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, ImVec2(-1, -1));
                 });
             } else {
@@ -340,7 +340,7 @@ void GuiManager::render() {
         if (mapService->m_showWorstSectionDeviation) {
             if (mapService->m_worstProfileData.isValid()
                 && mapService->m_nominalSurfaceData.isValid()) {
-                std::string title = std::format("Worst Section Deviation{}",
+                std::string title = trFormat("Worst Section Deviation{}",
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionDeviation, "plot:ShowWorstSectionDeviation", [&]() {

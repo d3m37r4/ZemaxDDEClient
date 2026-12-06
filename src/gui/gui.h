@@ -113,7 +113,11 @@ namespace gui {
                     DETACHED_WINDOW_MIN_SIZE.x, DETACHED_WINDOW_MIN_SIZE.y);
                 chrome::applyFrameRect(open);
                 ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImGui::GetStyleColorVec4(ImGuiCol_Tab));
-                if (ImGui::Begin(title, open, ImGuiWindowFlags_MenuBar)) {
+                // The title carries the data (angle, sampling, slot) and the
+                // translation, both of which change: the persistent key keeps
+                // the ImGui window ID stable across them and the language.
+                const std::string windowName = std::string{title} + "###" + persistId;
+                if (ImGui::Begin(windowName.c_str(), open, ImGuiWindowFlags_MenuBar)) {
                     ImGuiUtils::ClampWindowToViewport(chrome::isMaximized(open));
                     chrome::drawTitleBarButtons(open, open);
                     content();

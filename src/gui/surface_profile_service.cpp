@@ -15,9 +15,13 @@
 #include "gui/plot_image_exporter.h"
 #include "gui/settings_manager.h"
 #include "gui/utils.h"
+#include "i18n/translator.h"
 #include "logger/logger.h"
 
 namespace gui {
+    using i18n::tr;
+    using i18n::trFormat;
+
     namespace {
         ImPlotAxisFlags axisFlagsForGrid(bool showGrid) {
             return showGrid ? ImPlotAxisFlags_None : ImPlotAxisFlags_NoGridLines;
@@ -68,7 +72,7 @@ namespace gui {
     void SurfaceProfileService::saveCrossSectionToFile(const app::models::SurfaceData& surface) {
         if (surface.sagDataPoints.empty()) {
             m_logger.addLog(std::format("[GUI] No Sag Cross Section data to save for surface {}", surface.id));
-            notify::warning("No cross-section data to export");
+            notify::warning(tr("No cross-section data to export"));
             return;
         }
 
@@ -89,13 +93,13 @@ namespace gui {
         auto tempPathOpt = gui::writeToTemporaryFile("ZemaxDDE_SagCrossSection_Temp.txt", content);
         if (!tempPathOpt) {
             m_logger.addLog("[GUI] Failed to create temporary file for Surface Sag Cross Section export");
-            notify::error("Cross-section export failed");
+            notify::error(tr("Cross-section export failed"));
             return;
         }
 
         ShellExecuteW(nullptr, L"open", tempPathOpt->c_str(), nullptr, nullptr, SW_SHOW);
         m_logger.addLog(std::format("[GUI] Surface Sag Cross Section saved to {}", tempPathOpt->string()));
-        notify::success("Cross section exported to a temporary file");
+        notify::success(tr("Cross section exported to a temporary file"));
     }
 
     static constexpr const char* kColormapNames[] = { "Cool", "Aqua-Purple", "Ocean", "Aurora" };
@@ -105,18 +109,19 @@ namespace gui {
                                                int* renderMode) {
         if (!ImGui::BeginMenuBar()) return;
 
-        if (ImGui::BeginMenu(ICON_FA_GEARS " Settings")) {
-            ImGui::TextUnformatted("X axis");
+        if (ImGui::BeginMenu((std::string{ICON_FA_GEARS " "} + tr("Settings")).c_str())) {
+            ImGui::TextUnformatted(tr("X axis"));
             ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
             displayUnitCombo("##UnitX", units.x);
 
             if (is3D) {
-                ImGui::TextUnformatted("Y axis");
+                ImGui::TextUnformatted(tr("Y axis"));
                 ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
                 displayUnitCombo("##UnitY", units.y);
             }
 
-            const char* yLabel = is3D ? "Z axis" : "Sag axis";
+            // "Sag" is a term and stays English (see plan.md).
+            const char* yLabel = is3D ? tr("Z axis") : tr("Sag axis");
             ImGui::TextUnformatted(yLabel);
             ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
             displayUnitCombo(is3D ? "##UnitZ" : "##UnitY", is3D ? units.z : units.y);
@@ -125,24 +130,25 @@ namespace gui {
                 ImGui::Separator();
                 ImGui::Checkbox("##ShowWorst", showWorst);
                 ImGui::SameLine();
-                ImGui::TextUnformatted("Show worst");
+                ImGui::TextUnformatted(tr("Show worst"));
                 ImGui::SameLine();
                 ImGui::ColorEdit3("##WorstColor", worstColor,
                     ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
                 // The worst section only exists once it was computed.
-                ImGui::TextDisabled("%s", "Shown after \"Find MaxPV\" computes the worst section");
+                ImGui::TextDisabled("%s", tr("Shown after \"Find MaxPV\" computes the worst section"));
             }
 
             if (is3D && renderMode) {
                 // How the 3D map draws its sections. The modes are compared
                 // side by side, so the choice lives in the window itself.
                 ImGui::Separator();
-                static const char* kRenderModes[] = {
-                    app::services::mapRenderModeName(app::services::MapRenderMode::Profiles),
-                    app::services::mapRenderModeName(app::services::MapRenderMode::Wireframe),
-                    app::services::mapRenderModeName(app::services::MapRenderMode::Surface),
+                // Rebuilt every frame: tr() must see the current language.
+                const char* kRenderModes[] = {
+                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Profiles)),
+                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Wireframe)),
+                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Surface)),
                 };
-                ImGui::TextUnformatted("Rendering");
+                ImGui::TextUnformatted(tr("Rendering"));
                 ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
                 int mode = *renderMode;
                 if (ImGui::Combo("##RenderMode", &mode, kRenderModes, IM_ARRAYSIZE(kRenderModes))) {
@@ -150,9 +156,9 @@ namespace gui {
                 }
                 // What the selected mode shows, so the name alone is enough.
                 const char* hint = mode == 1
-                    ? "Rings and spokes of the sections"
-                    : (mode == 2 ? "One filled, triangulated surface"
-                                 : "Radial profiles, coloured by radius");
+                    ? tr("Rings and spokes of the sections")
+                    : (mode == 2 ? tr("One filled, triangulated surface")
+                                 : tr("Radial profiles, coloured by radius"));
                 ImGui::TextDisabled("%s", hint);
             }
 
@@ -160,7 +166,8 @@ namespace gui {
         }
 
         if (is3D && colormapIdx) {
-            if (ImGui::BeginMenu(ICON_FA_PALETTE " Colormap")) {
+            const std::string colormapLabel = std::string{ICON_FA_PALETTE " "} + tr("Colormap");
+            if (ImGui::BeginMenu(colormapLabel.c_str())) {
                 for (int i = 0; i < IM_ARRAYSIZE(kColormapNames); ++i) {
                     if (ImGui::MenuItem(kColormapNames[i], nullptr, *colormapIdx == i)) {
                         *colormapIdx = i;
@@ -204,7 +211,7 @@ namespace gui {
         }
         if (plotRequest == ImGuiUtils::kPlotRequestCopy) {
             ImGui::SetClipboardText(surfaceSeriesCsv(x_scaled, y_scaled).c_str());
-            notify::copied("surface profile data (CSV)");
+            notify::copied(tr("surface profile data (CSV)"));
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
@@ -223,7 +230,7 @@ namespace gui {
                                          ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
                                          ImGuiUtils::PlotExportResolution());
             }
-            ImPlot::PlotLine("Surface", x_scaled.data(), y_scaled.data(), x_scaled.size(),
+            ImPlot::PlotLine(tr("Surface"), x_scaled.data(), y_scaled.data(), x_scaled.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
         }
@@ -259,7 +266,7 @@ namespace gui {
             std::string csv = labelledSeriesCsv("Nominal", x_nom_s, y_nom_s)
                             + labelledSeriesCsv("Toleranced", x_tol_s, y_tol_s);
             ImGui::SetClipboardText(csv.c_str());
-            notify::copied("profile comparison data (CSV)");
+            notify::copied(tr("profile comparison data (CSV)"));
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
@@ -275,9 +282,9 @@ namespace gui {
                                          ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
                                          ImGuiUtils::PlotExportResolution());
             }
-            ImPlot::PlotLine("Nominal", x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
+            ImPlot::PlotLine(tr("Nominal"), x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
                              buildLineSpec(lineWeight, markerSize));
-            ImPlot::PlotLine("Toleranced", x_tol_s.data(), y_tol_s.data(), x_tol_s.size(),
+            ImPlot::PlotLine(tr("Toleranced"), x_tol_s.data(), y_tol_s.data(), x_tol_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
         }
@@ -314,7 +321,7 @@ namespace gui {
         }
         if (plotRequest == ImGuiUtils::kPlotRequestCopy) {
             ImGui::SetClipboardText(labelledSeriesCsv("Deviation", x_s, y_s).c_str());
-            notify::copied("deviation data (CSV)");
+            notify::copied(tr("deviation data (CSV)"));
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
@@ -330,7 +337,7 @@ namespace gui {
                                          ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
                                          ImGuiUtils::PlotExportResolution());
             }
-            ImPlot::PlotLine("Deviation", x_s.data(), y_s.data(), x_s.size(),
+            ImPlot::PlotLine(tr("Deviation"), x_s.data(), y_s.data(), x_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
         }

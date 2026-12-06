@@ -517,6 +517,64 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
     }
 }
 
+// Wave 7 (T7, commit 3): the detached plot windows - toolbar menus, plot
+// titles and export toasts. Units (mm, px), colormap names and the X/Y/Z/Sag
+// axis letters stay as-is; "Find MaxPV" keeps its English product name.
+TEST(ShippedCatalog, PlotWindowsWave3KeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kPlotKeys[] = {
+        // imgui_utils.h - detached plot toolbar
+        "Reset Zoom",
+        "Copy Data",
+        "Save Image",
+        "Resolution",
+        "Lock aspect",
+        "Reset to plot size",
+        "Save image as...",
+        // surface_profile_service.cpp - Settings menu
+        "X axis",
+        "Y axis",
+        "Z axis",
+        "Sag axis",
+        "Show worst",
+        "Shown after \"Find MaxPV\" computes the worst section",
+        "Rendering",
+        "Rings and spokes of the sections",
+        "One filled, triangulated surface",
+        "Radial profiles, coloured by radius",
+        "Colormap",
+        "Solid surface",
+        "Wireframe",
+        "Radial profiles",
+        // surface_profile_service.cpp - export toasts and plot legend
+        "No cross-section data to export",
+        "Cross-section export failed",
+        "Cross section exported to a temporary file",
+        "surface profile data (CSV)",
+        "profile comparison data (CSV)",
+        "deviation data (CSV)",
+        "Nominal",
+        "Toleranced",
+        "Deviation",
+        // gui_manager.cpp - detached plot window titles
+        "Toleranced Surface Profile ({}°, {} pts){}",
+        "Nominal Surface Profile ({}°, {} pts){}",
+        "Surface Profile Comparison{}",
+        "Surface Profile Irregularity (PV){}",
+        "Surface Map 3D{}",
+        "Surface Deviation Map 3D{}",
+        "Worst Section Profile{}",
+        "Worst Section Deviation{}",
+        "Worst Section ({}°, {} pts)",
+        " [Slot {}+{}]",
+    };
+    for (const char* key : kPlotKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

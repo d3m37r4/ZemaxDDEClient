@@ -8,6 +8,7 @@
 #include "imgui_internal.h"
 #include "gui/theme_manager.h"
 #include "gui/notifications.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 
 namespace ImGuiUtils {
@@ -85,7 +86,8 @@ namespace ImGuiUtils {
     /// result to the first plot the window creates (ImPlot::SetNextAxesToFit
     /// before 2D BeginPlot, Always-cond Setup calls inside 3D BeginPlot).
     inline void ResetZoomMenuItem() {
-        if (ImGui::MenuItem(ICON_FA_EXPAND " Reset Zoom")) {
+        const std::string label = std::string{ICON_FA_EXPAND " "} + i18n::tr("Reset Zoom");
+        if (ImGui::MenuItem(label.c_str())) {
             SetPlotRequest(kPlotRequestReset);
         }
     }
@@ -93,7 +95,8 @@ namespace ImGuiUtils {
     /// Menu-bar item "Copy Data" for the detached-plot toolbar; records a
     /// one-shot copy request. The plot consumer turns it into clipboard text.
     inline void CopyDataMenuItem() {
-        if (ImGui::MenuItem(ICON_FA_COPY " Copy Data")) {
+        const std::string label = std::string{ICON_FA_COPY " "} + i18n::tr("Copy Data");
+        if (ImGui::MenuItem(label.c_str())) {
             SetPlotRequest(kPlotRequestCopy);
         }
     }
@@ -140,7 +143,8 @@ namespace ImGuiUtils {
         const int fallbackWidth = frameWidth > 0.0f ? static_cast<int>(frameWidth) : 1280;
         const int fallbackHeight = frameHeight > 0.0f ? static_cast<int>(frameHeight) : 720;
 
-        if (!ImGui::BeginMenu(ICON_FA_IMAGE " Save Image")) return;
+        const std::string menuLabel = std::string{ICON_FA_IMAGE " "} + i18n::tr("Save Image");
+        if (!ImGui::BeginMenu(menuLabel.c_str())) return;
 
         int width = storage->GetInt(PlotStorageKey("PlotExportWidth"), fallbackWidth);
         int height = storage->GetInt(PlotStorageKey("PlotExportHeight"), fallbackHeight);
@@ -152,7 +156,7 @@ namespace ImGuiUtils {
         const ImGuiStyle& style = ImGui::GetStyle();
         const float fieldWidth = ImGui::CalcTextSize("8192").x + style.FramePadding.x * 2.0f +
                                  style.ItemInnerSpacing.x;
-        ImGui::TextUnformatted("Resolution");
+        ImGui::TextUnformatted(i18n::tr("Resolution"));
         ImGui::SetNextItemWidth(fieldWidth);
         const bool widthEdited = ImGui::InputInt("##ExportWidth", &width, 0, 0);
         ImGui::SameLine();
@@ -174,20 +178,20 @@ namespace ImGuiUtils {
                     static_cast<double>(height) * frameWidth / frameHeight)), 16, 8192);
             }
         }
-        ImGui::Checkbox("Lock aspect", &lockAspect);
+        ImGui::Checkbox(i18n::tr("Lock aspect"), &lockAspect);
 
         storage->SetInt(PlotStorageKey("PlotExportWidth"), width);
         storage->SetInt(PlotStorageKey("PlotExportHeight"), height);
         storage->SetBool(PlotStorageKey("PlotExportLockAspect"), lockAspect);
 
-        if (ImGui::Selectable("Reset to plot size", false,
+        if (ImGui::Selectable(i18n::tr("Reset to plot size"), false,
                               ImGuiSelectableFlags_DontClosePopups)) {
             storage->SetInt(PlotStorageKey("PlotExportWidth"), fallbackWidth);
             storage->SetInt(PlotStorageKey("PlotExportHeight"), fallbackHeight);
         }
 
         ImGui::Separator();
-        if (ImGui::MenuItem("Save image as...")) {
+        if (ImGui::MenuItem(i18n::tr("Save image as..."))) {
             storage->SetInt(PlotRequestFlagId(), kPlotRequestSaveImage);
         }
         ImGui::EndMenu();
