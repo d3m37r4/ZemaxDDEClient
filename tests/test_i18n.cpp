@@ -699,6 +699,83 @@ TEST(ShippedCatalog, PreferencesKeysArePresent) {
     }
 }
 
+// The Logs panel: found untranslated during the live check after T8. Deliberately
+// not keys: the log record contents themselves ([APP]/[DDE]/[GUI] tags incl. the
+// filter checkboxes, DDE traffic, Zemax data), the dd.mm.yyyy - HH:MM:SS date
+// format in the input hints and the logger.addLog() messages (they are data,
+// not UI).
+TEST(ShippedCatalog, LogsPanelKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kLogsKeys[] = {
+        // header toolbar: export, copy, search
+        "Export visible log entries",
+        "Export logs to a temporary text file and open it",
+        "Logs exported to a temporary file",
+        "Log export failed",
+        "Copy visible log entries",
+        "Copy all log entries to clipboard",
+        "Search log entries",
+        "Search log entries...",
+        "Clear",
+        "Clear the search query",
+        "{} / {} entries",
+        "Filter entries by time and level",
+        // selection help marker
+        "Selecting log lines:\n"
+        "Click - select a line\n"
+        "Ctrl+Click - add or remove a line\n"
+        "Shift+Click - select a range\n"
+        "Ctrl+C - copy the selection\n"
+        "Right-click - copy menu\n\n"
+        "Colors: green - completed actions, red - errors/timeouts.",
+        // filter popup: time range, presets, categories
+        "From",
+        "To",
+        "Quick range",
+        "All",
+        "5 min",
+        "15 min",
+        "1 h",
+        "24 h",
+        "Levels",
+        "Services",
+        "Other",
+        "Apply",
+        "Expected dd.mm.yyyy - HH:MM:SS",
+        "Autoscroll",
+        "Clear all log entries (requires confirmation)",
+        // active-filter chips
+        "last 5 min",
+        "last 15 min",
+        "last hour",
+        "last 24 h",
+        "custom range",
+        "levels {}/5",
+        // row context menu and its footer hint
+        "Copy selection",
+        "Copy all visible",
+        "Clear selection",
+        "Click selects \xc2\xb7 Ctrl/Shift+Click extends \xc2\xb7 Ctrl+C copies",
+        // empty state
+        "No entries match the filter",
+        "Clear filter",
+        // delete confirmation modal (the title comes from the constant so a
+        // reworded popup name fails here too)
+        gui::DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME,
+        "This will clear all entries in the on-screen log.",
+        "Log files on disk are not removed.",
+        "Log entries cleared",
+        // clipboard toasts
+        "Copied {} log lines",
+        "Copied: {}",
+    };
+    for (const char* key : kLogsKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

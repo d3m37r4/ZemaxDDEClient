@@ -19,6 +19,10 @@
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "lib/imgui/imgui.h"
 #include "logger/logger.h"
+#include "i18n/translator.h"
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     namespace {
@@ -66,7 +70,9 @@ namespace gui {
                 return;
             }
             ImGui::SetClipboardText(text.c_str());
-            notify::copied(std::format("{} log line(s)", lines));
+            // notify::copied() is not reusable here: its "Copied: " prefix
+            // reads wrong with a line count, and the copy toast stays 1500 ms.
+            notify::info(trFormat("Copied {} log lines", lines), 1500);
         }
     }
 
@@ -184,17 +190,19 @@ namespace gui {
         ImGui::BeginChild("LogsHeader", ImVec2(-1.0f, 0.0f), ImGuiChildFlags_AutoResizeY,
             ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoTitleBar);
 
-        const char* filterHint = filtering ? "Export visible log entries" : "Export logs to a temporary text file and open it";
+        const char* filterHint = filtering
+            ? tr("Export visible log entries")
+            : tr("Export logs to a temporary text file and open it");
         if (ImGui::Button(ICON_FA_FILE_EXPORT)) {
             const std::string content = joinEntries(entries, visiblePtr, nullptr);
             auto tempPathOpt = gui::writeToTemporaryFile("ZemaxDDE_Logs_Temp.txt", content);
             if (tempPathOpt) {
                 ShellExecuteW(nullptr, L"open", tempPathOpt->c_str(), nullptr, nullptr, SW_SHOW);
                 logger.addLog(std::format("[GUI] Log exported to {}", tempPathOpt->string()));
-                gui::notify::success("Logs exported to a temporary file");
+                gui::notify::success(tr("Logs exported to a temporary file"));
             } else {
                 logger.addLog("[GUI] Failed to create temporary file for log export");
-                gui::notify::error("Log export failed");
+                gui::notify::error(tr("Log export failed"));
             }
         }
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", filterHint);
@@ -208,8 +216,8 @@ namespace gui {
             logger.addLog("[GUI] Logs copied to clipboard");
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", filtering ? "Copy visible log entries"
-                                              : "Copy all log entries to clipboard");
+            ImGui::SetTooltip("%s", filtering ? tr("Copy visible log entries")
+                                              : tr("Copy all log entries to clipboard"));
         }
 
         ImGui::SameLine();
@@ -223,25 +231,26 @@ namespace gui {
         if (searchActive) {
             ImGui::PopStyleColor();
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Search log entries");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Search log entries"));
 
         if (ImGui::BeginPopup("##logs_search_popup")) {
             if (ImGui::IsWindowAppearing()) {
                 ImGui::SetKeyboardFocusHere();
             }
             ImGui::SetNextItemWidth(ImGuiUtils::DpiScale(220.0f));
-            ImGui::InputTextWithHint("##logs_search_text", "Search log entries...",
+            ImGui::InputTextWithHint("##logs_search_text", tr("Search log entries..."),
                                      m_searchText.data(), m_searchText.size());
             ImGui::SameLine();
             ImGui::BeginDisabled(m_searchText[0] == '\0');
-            if (ImGui::Button(ICON_FA_XMARK " Clear")) {
+            const std::string clearLabel = std::string{ICON_FA_XMARK " "} + tr("Clear");
+            if (ImGui::Button(clearLabel.c_str())) {
                 m_searchText.fill('\0');
             }
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("Clear the search query");
+                ImGui::SetTooltip("%s", tr("Clear the search query"));
             }
-            ImGui::TextDisabled("%zu / %zu entries", visibleCount, entries.size());
+            ImGui::TextDisabled("%s", trFormat("{} / {} entries", visibleCount, entries.size()).c_str());
             ImGui::EndPopup();
         }
 
@@ -257,18 +266,18 @@ namespace gui {
         if (filterButtonActive) {
             ImGui::PopStyleColor();
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Filter entries by time and level");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Filter entries by time and level"));
 
         if (filtering) {
             ImGui::SameLine();
             std::string chip;
             if (timeFiltering) {
                 switch (m_preset) {
-                    case logs::TimePreset::Last5Min:    chip = "last 5 min"; break;
-                    case logs::TimePreset::Last15Min:   chip = "last 15 min"; break;
-                    case logs::TimePreset::LastHour:    chip = "last hour"; break;
-                    case logs::TimePreset::Last24Hours: chip = "last 24 h"; break;
-                    default:                            chip = "custom range"; break;
+                    case logs::TimePreset::Last5Min:    chip = tr("last 5 min"); break;
+                    case logs::TimePreset::Last15Min:   chip = tr("last 15 min"); break;
+                    case logs::TimePreset::LastHour:    chip = tr("last hour"); break;
+                    case logs::TimePreset::Last24Hours: chip = tr("last 24 h"); break;
+                    default:                            chip = tr("custom range"); break;
                 }
             }
             if (levelFiltering) {
@@ -278,7 +287,7 @@ namespace gui {
                 const int enabled = static_cast<int>(m_showApp) + static_cast<int>(m_showDde) +
                                     static_cast<int>(m_showGui) + static_cast<int>(m_showService) +
                                     static_cast<int>(m_showOther);
-                chip += std::format("levels {}/5", enabled);
+                chip += trFormat("levels {}/5", enabled);
             }
             if (searchActive) {
                 if (!chip.empty()) {
@@ -291,30 +300,33 @@ namespace gui {
 
         ImGui::SameLine();
         ImGuiUtils::HelpMarker(
-            "Selecting log lines:\n"
-            "Click - select a line\n"
-            "Ctrl+Click - add or remove a line\n"
-            "Shift+Click - select a range\n"
-            "Ctrl+C - copy the selection\n"
-            "Right-click - copy menu\n\n"
-            "Colors: green - completed actions, red - errors/timeouts.");
+            tr("Selecting log lines:\n"
+               "Click - select a line\n"
+               "Ctrl+Click - add or remove a line\n"
+               "Shift+Click - select a range\n"
+               "Ctrl+C - copy the selection\n"
+               "Right-click - copy menu\n\n"
+               "Colors: green - completed actions, red - errors/timeouts."));
 
         if (ImGui::BeginPopup("##logs_filter_popup")) {
-            const float labelW = ImGui::CalcTextSize("From").x +
+            // max() so both label columns stay aligned when the two words
+            // differ in width between languages (EN "From" vs RU "По").
+            const float labelW = std::max(ImGui::CalcTextSize(tr("From")).x,
+                                          ImGui::CalcTextSize(tr("To")).x) +
                                  ImGui::GetStyle().ItemInnerSpacing.x * 2.0f;
             const float fieldW = ImGuiUtils::DpiScale(170.0f);
 
-            ImGui::TextUnformatted("From");
+            ImGui::TextUnformatted(tr("From"));
             ImGui::SameLine(labelW);
             ImGui::SetNextItemWidth(fieldW);
             ImGui::InputTextWithHint("##from", "dd.mm.yyyy - HH:MM:SS", m_fromText.data(), m_fromText.size());
-            ImGui::TextUnformatted("To");
+            ImGui::TextUnformatted(tr("To"));
             ImGui::SameLine(labelW);
             ImGui::SetNextItemWidth(fieldW);
             ImGui::InputTextWithHint("##to", "dd.mm.yyyy - HH:MM:SS", m_toText.data(), m_toText.size());
 
             ImGui::Spacing();
-            ImGui::TextUnformatted("Quick range");
+            ImGui::TextUnformatted(tr("Quick range"));
             ImGui::SameLine();
             auto presetButton = [this](const char* label, logs::TimePreset preset) -> bool {
                 if (!ImGui::Button(label)) {
@@ -336,18 +348,18 @@ namespace gui {
                 }
                 return true;
             };
-            if (presetButton("All", logs::TimePreset::All)) ImGui::CloseCurrentPopup();
+            if (presetButton(tr("All"), logs::TimePreset::All)) ImGui::CloseCurrentPopup();
             ImGui::SameLine();
-            presetButton("5 min", logs::TimePreset::Last5Min);
+            presetButton(tr("5 min"), logs::TimePreset::Last5Min);
             ImGui::SameLine();
-            presetButton("15 min", logs::TimePreset::Last15Min);
+            presetButton(tr("15 min"), logs::TimePreset::Last15Min);
             ImGui::SameLine();
-            presetButton("1 h", logs::TimePreset::LastHour);
+            presetButton(tr("1 h"), logs::TimePreset::LastHour);
             ImGui::SameLine();
-            presetButton("24 h", logs::TimePreset::Last24Hours);
+            presetButton(tr("24 h"), logs::TimePreset::Last24Hours);
 
             ImGui::Spacing();
-            ImGui::TextUnformatted("Levels");
+            ImGui::TextUnformatted(tr("Levels"));
             ImGui::SameLine();
             ImGui::Checkbox("APP", &m_showApp);
             ImGui::SameLine();
@@ -355,16 +367,16 @@ namespace gui {
             ImGui::SameLine();
             ImGui::Checkbox("GUI", &m_showGui);
             ImGui::SameLine();
-            ImGui::Checkbox("Services", &m_showService);
+            ImGui::Checkbox(tr("Services"), &m_showService);
             ImGui::SameLine();
-            ImGui::Checkbox("Other", &m_showOther);
+            ImGui::Checkbox(tr("Other"), &m_showOther);
 
             if (!m_filterError.empty()) {
                 ImGui::TextColored(sem.danger, "%s", m_filterError.c_str());
             }
 
             ImGui::Separator();
-            if (ImGui::Button("Apply")) {
+            if (ImGui::Button(tr("Apply"))) {
                 const std::string fromText = m_fromText.data();
                 const std::string toText = m_toText.data();
                 std::optional<Clock::time_point> from;
@@ -379,7 +391,7 @@ namespace gui {
                     if (!to) valid = false;
                 }
                 if (!valid) {
-                    m_filterError = "Expected dd.mm.yyyy - HH:MM:SS";
+                    m_filterError = tr("Expected dd.mm.yyyy - HH:MM:SS");
                 } else {
                     m_preset = logs::TimePreset::Custom;
                     m_customFrom = from;
@@ -389,7 +401,7 @@ namespace gui {
                 }
             }
             ImGui::SameLine();
-            if (ImGui::Button("Clear")) {
+            if (ImGui::Button(tr("Clear"))) {
                 m_preset = logs::TimePreset::All;
                 m_customFrom.reset();
                 m_customTo.reset();
@@ -406,7 +418,7 @@ namespace gui {
         }
 
         ImGui::SameLine();
-        if (ImGui::Checkbox("Autoscroll", &m_autoscroll)) {
+        if (ImGui::Checkbox(tr("Autoscroll"), &m_autoscroll)) {
             m_jumpToBottom = m_autoscroll;
         }
 
@@ -421,7 +433,7 @@ namespace gui {
             m_confirmDelete = true;
         }
         ImGuiUtils::PopFilledButton();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear all log entries (requires confirmation)");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Clear all log entries (requires confirmation)"));
         ImGui::EndChild();
 
         ImGui::BeginChild("LogsContent", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
@@ -514,17 +526,17 @@ namespace gui {
                     }
                 }
                 if (ImGui::BeginPopupContextItem("##logs_row_ctx")) {
-                    if (ImGui::MenuItem("Copy selection", nullptr, false, !m_selected.empty())) {
+                    if (ImGui::MenuItem(tr("Copy selection"), nullptr, false, !m_selected.empty())) {
                         copySelection();
                     }
-                    if (ImGui::MenuItem("Copy all visible")) {
+                    if (ImGui::MenuItem(tr("Copy all visible"))) {
                         copyToClipboard(joinEntries(entries, visiblePtr, nullptr), visibleCount);
                     }
-                    if (ImGui::MenuItem("Clear selection", nullptr, false, !m_selected.empty())) {
+                    if (ImGui::MenuItem(tr("Clear selection"), nullptr, false, !m_selected.empty())) {
                         clearSelection();
                     }
                     ImGui::Separator();
-                    ImGui::TextDisabled("Click selects · Ctrl/Shift+Click extends · Ctrl+C copies");
+                    ImGui::TextDisabled("%s", tr("Click selects · Ctrl/Shift+Click extends · Ctrl+C copies"));
                     ImGui::EndPopup();
                 }
                 ImGui::PopID();
@@ -532,9 +544,9 @@ namespace gui {
         }
 
         if (visibleCount == 0) {
-            ImGui::TextDisabled("No entries match the filter");
+            ImGui::TextDisabled("%s", tr("No entries match the filter"));
             if (filtering) {
-                if (ImGui::Button("Clear filter")) {
+                if (ImGui::Button(tr("Clear filter"))) {
                     m_preset = logs::TimePreset::All;
                     m_customFrom.reset();
                     m_customTo.reset();
@@ -566,21 +578,21 @@ namespace gui {
         // CleanLogsConfirmDialog (that one deletes folder files from Preferences).
         // The popup is owned by the root Logs window: open it here (the same
         // window that renders the modal), not inside the header child.
-        if (m_confirmDelete && !ImGui::IsPopupOpen(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME)) {
-            ImGui::OpenPopup(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME);
+        if (m_confirmDelete && !ImGui::IsPopupOpen(tr(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME))) {
+            ImGui::OpenPopup(tr(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME));
         }
         ImGuiUtils::CenterNextWindow();
         ImGuiUtils::SetDpiScaledWindowConstraints(
             DELETE_LOG_ENTRIES_CONFIRM_POPUP_MIN_SIZE.x, DELETE_LOG_ENTRIES_CONFIRM_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(DELETE_LOG_ENTRIES_CONFIRM_POPUP_DEFAULT_SIZE);
         // &m_confirmDelete: the title-bar X closes the dialog like Cancel.
-        if (ImGuiUtils::BeginPopupModalEx(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME, &m_confirmDelete,
+        if (ImGuiUtils::BeginPopupModalEx(tr(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME), &m_confirmDelete,
                                           ImGuiWindowFlags_NoCollapse)) {
             ImGui::BeginChild("##delete_log_confirm_body",
                               ImVec2(0, -ImGui::GetFrameHeightWithSpacing()),
                               ImGuiChildFlags_Borders);
-            ImGui::TextUnformatted("This will clear all entries in the on-screen log.");
-            ImGui::TextUnformatted("Log files on disk are not removed.");
+            ImGui::TextUnformatted(tr("This will clear all entries in the on-screen log."));
+            ImGui::TextUnformatted(tr("Log files on disk are not removed."));
             ImGui::EndChild();
 
             const float clearBtnW = ImGuiUtils::DpiScale(BASE_POPUP_BUTTON_WIDTH);
@@ -588,7 +600,8 @@ namespace gui {
             const float totalW = cancelBtnW + clearBtnW + ImGui::GetStyle().ItemSpacing.x;
             ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - totalW) * 0.5f);
 
-            if (ImGui::Button(ICON_FA_XMARK " Cancel", ImVec2(cancelBtnW, 0))) {
+            const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + tr("Cancel");
+            if (ImGui::Button(cancelLabel.c_str(), ImVec2(cancelBtnW, 0))) {
                 m_confirmDelete = false;
                 ImGui::CloseCurrentPopup();
             }
@@ -597,17 +610,18 @@ namespace gui {
 
             ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover,
                                          sem.dangerButtonActive, sem.onAccent);
-            if (ImGui::Button(ICON_FA_TRASH " Clear", ImVec2(clearBtnW, 0))) {
+            const std::string clearLabel = std::string{ICON_FA_TRASH " "} + tr("Clear");
+            if (ImGui::Button(clearLabel.c_str(), ImVec2(clearBtnW, 0))) {
                 logger.clearLogs();
                 clearSelection();
                 m_confirmDelete = false;
                 ImGui::CloseCurrentPopup();
-                gui::notify::success("Log entries cleared");
+                gui::notify::success(tr("Log entries cleared"));
             }
             ImGuiUtils::PopFilledButton();
 
             ImGui::EndPopup();
-        } else if (m_confirmDelete && !ImGui::IsPopupOpen(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME)) {
+        } else if (m_confirmDelete && !ImGui::IsPopupOpen(tr(DELETE_LOG_ENTRIES_CONFIRM_POPUP_NAME))) {
             // Closed through the app-wide close-popup shortcut (Esc) — drop the
             // pending request so it does not reopen on the next frame.
             m_confirmDelete = false;

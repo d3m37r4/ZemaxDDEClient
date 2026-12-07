@@ -3,6 +3,7 @@
 #include <string>
 #include <string_view>
 
+#include "i18n/translator.h"
 #include "lib/imgui_notify/ImGuiNotify.hpp"
 
 /// Thin wrappers over ImGuiNotify so call sites do not spell out toast types.
@@ -34,7 +35,7 @@ namespace gui::notify {
 
     /// Short confirmation for clipboard actions: "Copied: <what>".
     inline void copied(std::string_view what, int durationMs = 1500) {
-        info("Copied: " + std::string(what), durationMs);
+        info(i18n::trFormat("Copied: {}", what), durationMs);
     }
 
 }
