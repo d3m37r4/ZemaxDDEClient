@@ -376,7 +376,13 @@ namespace gui {
             }
 
             ImGui::Separator();
-            if (ImGui::Button(tr("Apply"))) {
+            // Green = the project's primary action (Save/Connect); Clear stays
+            // neutral on purpose: it only resets the filter, while the red
+            // "Clear" in the confirm dialog deletes the log entries.
+            const std::string applyLabel = std::string{ICON_FA_CHECK " "} + tr("Apply");
+            ImGuiUtils::PushFilledButton(sem.successButton, sem.successButtonHover,
+                                         sem.successButtonActive, sem.onAccent);
+            if (ImGui::Button(applyLabel.c_str())) {
                 const std::string fromText = m_fromText.data();
                 const std::string toText = m_toText.data();
                 std::optional<Clock::time_point> from;
@@ -400,8 +406,10 @@ namespace gui {
                     ImGui::CloseCurrentPopup();
                 }
             }
+            ImGuiUtils::PopFilledButton();
             ImGui::SameLine();
-            if (ImGui::Button(tr("Clear"))) {
+            const std::string clearLabel = std::string{ICON_FA_XMARK " "} + tr("Clear");
+            if (ImGui::Button(clearLabel.c_str())) {
                 m_preset = logs::TimePreset::All;
                 m_customFrom.reset();
                 m_customTo.reset();
