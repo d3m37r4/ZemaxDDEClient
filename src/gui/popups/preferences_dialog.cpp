@@ -414,7 +414,7 @@ namespace gui {
         ImGui::SameLine();
         themeRadio(ICON_FA_MOON, "Dark", app::ThemeMode::Dark);
         ImGui::SameLine();
-        themeRadio(ICON_FA_DISPLAY, "System", app::ThemeMode::System);
+        themeRadio(ICON_FA_DISPLAY, "System theme", app::ThemeMode::System);
 
         ImGui::Spacing();
         ImGui::TextUnformatted(tr("Language"));

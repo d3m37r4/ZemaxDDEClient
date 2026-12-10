@@ -190,7 +190,7 @@ TEST(ShippedCatalog, AppearanceSectionKeysArePresent) {
         "Theme, language, scale and font apply immediately.",
         "Light",
         "Dark",
-        "System",
+        "System theme",
         "Language",
         "Auto (system)",
         "English",
