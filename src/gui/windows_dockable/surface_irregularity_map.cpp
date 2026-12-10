@@ -352,7 +352,7 @@ namespace gui {
 
             ImGui::BeginDisabled(!canCalculate);
             const std::string findLabel =
-                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV (Profile deviation)");
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV");
             if (ImGui::Button(findLabel.c_str())) {
                 m_irregularityMapService->calculateDeviations();
             }

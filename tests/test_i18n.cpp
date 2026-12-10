@@ -500,7 +500,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Angle step raised to {:.3f}° to stay within the request budget",
         "Analysis",
         "Sections available for analysis: {} ({:.1f}° step, {} pts each)",
-        "Find MaxPV (Profile deviation)",
+        "Find MaxPV",
         "Maximum P-V section:",
         "  Angle: {:.2f}°",
         "  Peak (P):  {:.6f} mm",

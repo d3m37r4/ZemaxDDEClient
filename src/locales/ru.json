@@ -202,7 +202,7 @@
   "Angle step raised to {:.3f}° to stay within the request budget": "Шаг угла увеличен до {:.3f}° для укладывания в бюджет запросов",
   "Analysis": "Анализ",
   "Sections available for analysis: {} ({:.1f}° step, {} pts each)": "Сечений для анализа: {} (шаг {:.1f}°, {} точек в каждом)",
-  "Find MaxPV (Profile deviation)": "Найти MaxPV (отклонение профиля)",
+  "Find MaxPV": "Найти MaxPV",
   "Maximum P-V section:": "Сечение с максимальным P-V:",
   "  Angle: {:.2f}°": "  Угол: {:.2f}°",
   "  Peak (P):  {:.6f} mm": "  Пик (P):  {:.6f} mm",
