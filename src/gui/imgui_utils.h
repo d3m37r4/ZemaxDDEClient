@@ -342,7 +342,6 @@ namespace ImGuiUtils {
         }
         if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && *text) {
             ImGui::SetClipboardText(text);
-            ImGui::SetTooltip("Copied");
             gui::notify::copied(label);
         }
         if (selected && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
@@ -651,15 +650,15 @@ namespace ImGuiUtils {
     /// @param labelWithId  Visible icon + unique ID, e.g. ICON_FA_COPY "##copy_x".
     /// @return true when clicked.
     inline bool CopyButton(const char* labelWithId, const char* text,
-                           const char* tooltip = "Copy to clipboard") {
+                           const char* tooltip = nullptr) {
         ImGui::BeginDisabled(!text || !*text);
         const bool clicked = ImGui::Button(labelWithId);
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("%s", tooltip);
+            ImGui::SetTooltip("%s", tooltip ? tooltip : i18n::tr("Copy to clipboard"));
         if (clicked && text && *text) {
             ImGui::SetClipboardText(text);
-            gui::notify::info("Copied to clipboard");
+            gui::notify::info(i18n::tr("Copied to clipboard"));
         }
         return clicked;
     }

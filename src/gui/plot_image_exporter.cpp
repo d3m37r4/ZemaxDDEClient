@@ -244,7 +244,7 @@ namespace gui::plot_export {
         }
         log(std::format("[GUI] Plot image saved to {} ({}x{})", job.targetPath, width, height));
         const size_t slash = job.targetPath.find_last_of("/\\");
-        notify::success(std::format("Image saved: {}",
+        notify::success(i18n::trFormat("Image saved: {}",
             slash == std::string::npos ? job.targetPath : job.targetPath.substr(slash + 1)));
     }
 

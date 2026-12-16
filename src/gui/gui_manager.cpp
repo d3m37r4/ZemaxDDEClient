@@ -383,12 +383,13 @@ void GuiManager::render() {
                     title = ZemaxDDE::wstring_to_utf8(conn->serverTitle);
                 }
             }
-            notify::success(title.empty() ? "Connected to Zemax"
-                                          : std::format("Connected to \"{}\"", title));
+            notify::success(title.empty()
+                ? std::string{tr("Connected to Zemax")}
+                : trFormat("Connected to \"{}\"", title));
         } else if (!lossPending) {
             // A user-initiated disconnect is a normal action, not a warning; an
             // unexpected loss already reported an error toast in the popup path.
-            notify::info("Disconnected from Zemax");
+            notify::info(tr("Disconnected from Zemax"));
         }
     }
 
@@ -419,9 +420,9 @@ void GuiManager::setWindowManager(DockableWindowsManager* wndMgr) {
                 return;
             }
             if (gui::layout::saveDefaultLayout(layoutPath, *m_pWndMgr)) {
-                notify::success("Default layout saved");
+                notify::success(tr("Default layout saved"));
             } else {
-                notify::error("Failed to save the default layout");
+                notify::error(tr("Failed to save the default layout"));
             }
         },
         [this]() {
@@ -429,7 +430,7 @@ void GuiManager::setWindowManager(DockableWindowsManager* wndMgr) {
                 return;
             }
             gui::layout::resetToFactoryLayout(*m_pWndMgr);
-            notify::info("Layout reset to factory defaults");
+            notify::info(tr("Layout reset to factory defaults"));
         });
 }
 

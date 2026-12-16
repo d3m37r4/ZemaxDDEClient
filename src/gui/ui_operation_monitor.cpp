@@ -246,8 +246,13 @@ namespace gui {
         ImVec2 barSize(barWidth, ImGui::GetFrameHeight());
 
         std::string overlay;
-        if (!op->message.empty() && op->message.starts_with("Section")) {
-            overlay = std::format("{} | DDE {}/{}", op->message, op->currentStep, op->totalSteps);
+        if (!op->message.empty()) {
+            // The producers translate their messages (Section/Point); the DDE
+            // layer still sets English keys such as "Cancelling...". tr()
+            // falls back to the input string when there is no catalog entry,
+            // so an already-translated message passes through unchanged.
+            overlay = std::format("{} | DDE {}/{}", tr(op->message.c_str()),
+                op->currentStep, op->totalSteps);
         } else {
             overlay = std::format("DDE {}/{}", op->currentStep, op->totalSteps);
         }

@@ -776,6 +776,39 @@ TEST(ShippedCatalog, LogsPanelKeysArePresent) {
     }
 }
 
+// Status-bar progress overlay, connection/layout toasts, the export toast and
+// the update worker's HTTP error: all produced outside tr() (service/worker
+// threads) but rendered on the UI thread, so the catalog must carry them.
+TEST(ShippedCatalog, ToastsAndProgressKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kKeys[] = {
+        // status-bar progress message (reportProgress, translated at source)
+        "Section {}/{}",
+        "Point {}/{}",
+        // connection toasts
+        "Connected to Zemax",
+        "Connected to \"{}\"",
+        "Disconnected from Zemax",
+        // layout toasts
+        "Default layout saved",
+        "Failed to save the default layout",
+        "Layout reset to factory defaults",
+        // clipboard/export toasts
+        "Copied to clipboard",
+        "Copy to clipboard",
+        "Image saved: {}",
+        // update checker worker error (tr() at the point of display)
+        "GitHub API returned HTTP {}",
+        // operation cancel state, set by the DDE layer
+        "Cancelling...",
+    };
+    for (const char* key : kKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

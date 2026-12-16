@@ -10,6 +10,7 @@
 #include "dde/utils.h"
 
 #include "app/services/surface_map_service.h"
+#include "i18n/translator.h"
 #include "logger/logger.h"
 
 namespace app::services {
@@ -298,7 +299,10 @@ namespace app::services {
 
         m_mapCalculator.onProgress = [this](int cur, int /*total*/, const std::string& /*msg*/) {
             if (m_uiOpMonitor && m_mapTaskId > 0) {
-                std::string sectionMsg = std::format("Section {}/{}",
+                // Translated at the source: the UI shows this string verbatim.
+                // The Section ... serviceId label (startCalculation below) is a
+                // separate value used for slot matching and stays English.
+                std::string sectionMsg = i18n::trFormat("Section {}/{}",
                     m_currentAngleIndex + 1, m_totalAngles);
                 m_uiOpMonitor->reportProgress(m_mapTaskId, m_totalDdeRequests + cur, sectionMsg);
             }
