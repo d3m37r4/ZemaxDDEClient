@@ -478,8 +478,9 @@ void GuiManager::renderConnectionLostPopup() {
         m_ddeConnectionManager->clearConnectionLost();
         m_connectionLostDialog->open(reason);
         // Report the loss here, while the reason is still available: the state
-        // transition below sees the already-cleared flag.
-        notify::error(trFormat("Connection lost: {}", reason));
+        // transition below sees the already-cleared flag. The reason is an
+        // English key from the DDE layer; translate it at the point of display.
+        notify::error(trFormat("Connection lost: {}", tr(reason.c_str())));
     }
 
     if (m_connectionLostDialog) {

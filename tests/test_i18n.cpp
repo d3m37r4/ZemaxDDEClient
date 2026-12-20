@@ -809,6 +809,29 @@ TEST(ShippedCatalog, ToastsAndProgressKeysArePresent) {
     }
 }
 
+// The Win32 open-file error box and the DDE layer's connection-lost reasons:
+// the DDE layer keeps English keys (they go to the logs verbatim), and the UI
+// translates them at the point of display.
+TEST(ShippedCatalog, ErrorAndConnectionLostKeysArePresent) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kKeys[] = {
+        // MessageBoxW in app_init.cpp (UTF-8 -> wide at the call site)
+        "Error",
+        "Failed to open file. Is Zemax installed?",
+        // handleConnectionLost() reasons in client_connection.cpp
+        "DDE connect timed out (no ACK)",
+        "Zemax window handle is no longer valid",
+        "Zemax process ID changed (process restarted?)",
+        "Zemax process has exited",
+        "Server sent WM_DDE_TERMINATE",
+    };
+    for (const char* key : kKeys) {
+        EXPECT_TRUE(j.contains(key)) << "missing translation for key: " << key;
+    }
+}
+
 // --- global instance --------------------------------------------------------
 
 TEST(TranslatorGlobal, TrShorthandUsesProcessInstance) {

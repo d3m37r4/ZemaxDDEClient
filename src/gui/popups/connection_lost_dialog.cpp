@@ -34,9 +34,10 @@ namespace gui {
         ImGui::BeginChild("##connection_lost_body", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
 
         ImGui::TextWrapped("%s", tr("Connection to Zemax has been lost."));
-        // The reason comes from the DDE layer as English diagnostics
-        // ("Zemax process has exited", ...) and stays untranslated.
-        ImGui::TextWrapped("%s", m_reason.c_str());
+        // The reason comes from the DDE layer as an English key
+        // ("Zemax process has exited", ...) that also goes to the logs
+        // verbatim; translate it here, on the UI thread, at the point of display.
+        ImGui::TextWrapped("%s", tr(m_reason.c_str()));
 
         ImGui::EndChild();
 
