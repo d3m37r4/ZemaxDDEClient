@@ -204,8 +204,16 @@
   "Copy nominal surface settings": "Скопировать настройки номинальной поверхности",
   "Show comparison graphic": "Показать график сравнения",
   "Show deviation graphic": "Показать график отклонений",
-  "Nominal profile ready: {} points": "Номинальный профиль готов: {} точек",
-  "Toleranced profile ready: {} points": "Реальный профиль готов: {} точек",
+  "Nominal profile ready: {} points": {
+    "one": "Номинальный профиль готов: {} точка",
+    "few": "Номинальный профиль готов: {} точки",
+    "many": "Номинальный профиль готов: {} точек"
+  },
+  "Toleranced profile ready: {} points": {
+    "one": "Реальный профиль готов: {} точка",
+    "few": "Реальный профиль готов: {} точки",
+    "many": "Реальный профиль готов: {} точек"
+  },
   "Angle step": "Шаг угла",
   "Sections": "Сечения",
   "Show 3D surface map": "Показать 3D-карту поверхности",
@@ -215,7 +223,11 @@
   "Estimated DDE requests:": "Оценка запросов DDE:",
   "Angle step raised to {:.3f}° to stay within the request budget": "Шаг угла увеличен до {:.3f}°, чтобы уложиться в бюджет запросов",
   "Analysis": "Анализ",
-  "Sections available for analysis: {} ({:.1f}° step, {} pts each)": "Сечений для анализа: {} (шаг {:.1f}°, {} точек в каждом)",
+  "{} sections available for analysis (step {:.1f}°, sampling {})": {
+    "one": "Для анализа доступно {} сечение (шаг {:.1f}°, выборка {})",
+    "few": "Для анализа доступно {} сечения (шаг {:.1f}°, выборка {})",
+    "many": "Для анализа доступно {} сечений (шаг {:.1f}°, выборка {})"
+  },
   "Find MaxPV": "Найти MaxPV",
   "Maximum P-V section:": "Сечение с максимальным P-V:",
   "  Angle: {:.2f}°": "  Угол: {:.2f}°",
@@ -225,7 +237,11 @@
   "Show 3D deviation map": "Показать 3D-карту отклонений",
   "Clear all": "Очистить всё",
   "Nominal surface data ready": "Данные номинальной поверхности готовы",
-  "Surface map ready: {} sections": "Карта поверхности готова: {} сечений",
+  "Surface map ready: {} sections": {
+    "one": "Карта поверхности готова: {} сечение",
+    "few": "Карта поверхности готова: {} сечения",
+    "many": "Карта поверхности готова: {} сечений"
+  },
   "Surface map calculation cancelled": "Расчёт карты поверхности отменён",
   "Reset Zoom": "Сбросить масштаб",
   "Copy Data": "Копировать данные",
@@ -257,15 +273,27 @@
   "Nominal": "Номинальный",
   "Toleranced": "Реальный",
   "Deviation": "Отклонение",
-  "Toleranced Surface Profile ({}°, {} pts){}": "Реальный профиль поверхности ({}°, {} точек){}",
-  "Nominal Surface Profile ({}°, {} pts){}": "Номинальный профиль поверхности ({}°, {} точек){}",
+  "Toleranced Surface Profile ({}°, {} pts){}": {
+    "one": "Реальный профиль поверхности ({}°, {} точка){}",
+    "few": "Реальный профиль поверхности ({}°, {} точки){}",
+    "many": "Реальный профиль поверхности ({}°, {} точек){}"
+  },
+  "Nominal Surface Profile ({}°, {} pts){}": {
+    "one": "Номинальный профиль поверхности ({}°, {} точка){}",
+    "few": "Номинальный профиль поверхности ({}°, {} точки){}",
+    "many": "Номинальный профиль поверхности ({}°, {} точек){}"
+  },
   "Surface Profile Comparison{}": "Сравнение профилей поверхности{}",
   "Surface Profile Irregularity (PV){}": "Неровность профиля поверхности (PV){}",
   "Surface Map 3D{}": "3D-карта поверхности{}",
   "Surface Deviation Map 3D{}": "3D-карта отклонений{}",
   "Worst Section Profile{}": "Профиль худшего сечения{}",
   "Worst Section Deviation{}": "Отклонение худшего сечения{}",
-  "Worst Section ({}°, {} pts)": "Худшее сечение ({}°, {} точек)",
+  "Worst Section ({}°, {} pts)": {
+    "one": "Худшее сечение ({}°, {} точка)",
+    "few": "Худшее сечение ({}°, {} точки)",
+    "many": "Худшее сечение ({}°, {} точек)"
+  },
   " [Slot {}+{}]": " [слот {}+{}]",
   "General": "Основные",
   "DDE Connection": "Соединение DDE",
@@ -343,7 +371,11 @@
   "Settings saved": "Настройки сохранены",
   "Settings applied, but the file could not be written": "Настройки применены, но файл не удалось записать",
   "Preferences reset to defaults": "Настройки сброшены к значениям по умолчанию",
-  "Log folder cleaned: {} file(s) deleted": "Папка логов очищена, удалено файлов: {}",
+  "Log folder cleaned: {} files deleted": {
+    "one": "Папка логов очищена, удалён {} файл",
+    "few": "Папка логов очищена, удалено {} файла",
+    "many": "Папка логов очищена, удалено {} файлов"
+  },
   "No log files to clean": "Нет файлов логов для очистки",
   "Font '{}' has no Cyrillic glyphs — using Segoe UI": "Шрифт «{}» не содержит кириллицы — используется Segoe UI",
   "Export visible log entries": "Экспортировать видимые записи логов",
@@ -356,7 +388,11 @@
   "Search log entries...": "Поиск по записям логов...",
   "Clear": "Очистить",
   "Clear the search query": "Очистить поисковый запрос",
-  "{} / {} entries": "{} / {} записей",
+  "{} / {} entries": {
+    "one": "{} / {} запись",
+    "few": "{} / {} записи",
+    "many": "{} / {} записей"
+  },
   "Filter entries by time and level": "Фильтровать записи по времени и категории",
   "Selecting log lines:\nClick - select a line\nCtrl+Click - add or remove a line\nShift+Click - select a range\nCtrl+C - copy the selection\nRight-click - copy menu\n\nColors: green - completed actions, red - errors/timeouts.": "Выделение строк логов:\nЩелчок — выделить строку\nCtrl+щелчок — добавить или убрать строку\nShift+щелчок — выделить диапазон\nCtrl+C — копировать выделенное\nПравая кнопка — меню копирования\n\nЦвета: зелёный — выполненные действия, красный — ошибки/таймауты.",
   "From": "С",
@@ -390,7 +426,11 @@
   "This will clear all entries in the on-screen log.": "Будут очищены все записи логов на экране.",
   "Log files on disk are not removed.": "Файлы логов на диске не удаляются.",
   "Log entries cleared": "Записи логов очищены",
-  "Copied {} log lines": "Скопировано строк логов: {}",
+  "Copied {} log lines": {
+    "one": "Скопирована {} строка логов",
+    "few": "Скопированы {} строки логов",
+    "many": "Скопировано {} строк логов"
+  },
   "Copied to clipboard": "Скопировано в буфер обмена",
   "Copy to clipboard": "Скопировать в буфер обмена",
   "Image saved: {}": "Изображение сохранено: {}",

@@ -23,6 +23,7 @@
 
 using i18n::tr;
 using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
     namespace {
@@ -72,7 +73,10 @@ namespace gui {
             ImGui::SetClipboardText(text.c_str());
             // notify::copied() is not reusable here: its "Copied: " prefix
             // reads wrong with a line count, and the copy toast stays 1500 ms.
-            notify::info(trFormat("Copied {} log lines", lines), 1500);
+            notify::info(trFormatPlural(static_cast<long long>(lines),
+                "Copied {} log line",
+                "Copied {} log lines",
+                lines), 1500);
         }
     }
 
@@ -250,7 +254,11 @@ namespace gui {
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                 ImGui::SetTooltip("%s", tr("Clear the search query"));
             }
-            ImGui::TextDisabled("%s", trFormat("{} / {} entries", visibleCount, entries.size()).c_str());
+            ImGui::TextDisabled("%s", trFormatPlural(
+                static_cast<long long>(entries.size()),
+                "{} / {} entry",
+                "{} / {} entries",
+                visibleCount, entries.size()).c_str());
             ImGui::EndPopup();
         }
 

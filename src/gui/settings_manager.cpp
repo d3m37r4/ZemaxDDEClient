@@ -98,6 +98,7 @@ namespace gui {
         // empty or broken, so switching languages must pass a valid catalog
         // explicitly: an empty one ("{}") clears the previous language.
         auto& tr = i18n::translator();
+        tr.setLanguage(code);
         std::string userJson = i18n::readUserCatalog(app::getLocalesPath(), code);
         if (userJson.empty()) userJson = "{}";
         tr.loadUser(userJson);

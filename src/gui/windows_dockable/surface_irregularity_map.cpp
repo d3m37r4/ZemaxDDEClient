@@ -18,6 +18,7 @@
 
 using i18n::tr;
 using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
     void GuiManager::renderSurfaceIrregularityMap() {
@@ -311,8 +312,12 @@ namespace gui {
                             m_irregularityMapService->m_frozenMapOpticalSystem = m_zemaxDDEClient->getOpticalSystemData();
                         }
                         m_irregularityMapService->onMapCalculationComplete = [this]() {
-                            notify::success(trFormat("Surface map ready: {} sections",
-                                m_irregularityMapService->getProfiles().size()));
+                            const auto sectionCount = static_cast<long long>(
+                                m_irregularityMapService->getProfiles().size());
+                            notify::success(trFormatPlural(sectionCount,
+                                "Surface map ready: {} section",
+                                "Surface map ready: {} sections",
+                                sectionCount));
                         };
                         m_irregularityMapService->startMapCalculation(state.tolerancedSurfaceIndex, state.tolerancedSampling, state.tolerancedAngleStep);
                     },
@@ -344,7 +349,10 @@ namespace gui {
             ImGui::BeginDisabled(calculating);
 
             const auto& profiles = m_irregularityMapService->getProfiles();
-            ImGui::Text(trFormat("Sections available for analysis: {} ({:.1f}° step, {} pts each)",
+            const auto sectionCount = static_cast<long long>(profiles.size());
+            ImGui::Text("%s", trFormatPlural(sectionCount,
+                "{} section available for analysis (step {:.1f}°, sampling {})",
+                "{} sections available for analysis (step {:.1f}°, sampling {})",
                 profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
 
             auto& maxPV = m_irregularityMapService->getMaxPVResult();

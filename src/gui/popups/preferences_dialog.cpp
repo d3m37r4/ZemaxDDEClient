@@ -23,6 +23,7 @@
 
 using i18n::tr;
 using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
 
@@ -876,7 +877,10 @@ namespace gui {
             m_logger->addLog("[APP] Cleaned log folder: " + std::to_string(deleted) + " file(s) deleted");
         }
         if (deleted > 0) {
-            notify::success(trFormat("Log folder cleaned: {} file(s) deleted", deleted));
+            notify::success(trFormatPlural(static_cast<long long>(deleted),
+                "Log folder cleaned: {} file deleted",
+                "Log folder cleaned: {} files deleted",
+                deleted));
         } else {
             notify::info(tr("No log files to clean"));
         }

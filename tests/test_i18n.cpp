@@ -153,12 +153,13 @@ namespace {
     }
 }
 
-TEST(ShippedCatalog, RuJsonIsValidStringMap) {
+TEST(ShippedCatalog, RuJsonIsValidStringOrPluralMap) {
     const auto j = loadShippedRuCatalog();
     ASSERT_TRUE(j.is_object()) << "src/locales/ru.json is missing or not a JSON object";
 
     for (auto it = j.begin(); it != j.end(); ++it) {
-        EXPECT_TRUE(it.value().is_string()) << "non-string value for key: " << it.key();
+        EXPECT_TRUE(it.value().is_string() || it.value().is_object())
+            << "non-string/non-object value for key: " << it.key();
     }
 }
 
@@ -171,10 +172,51 @@ TEST(ShippedCatalog, TranslationsKeepKeyPlaceholders) {
 
     for (auto it = j.begin(); it != j.end(); ++it) {
         const auto keyFields = formatFields(it.key());
-        const auto valueFields = formatFields(it.value().get<std::string>());
         ASSERT_TRUE(keyFields.has_value()) << "unbalanced braces in key: " << it.key();
-        ASSERT_TRUE(valueFields.has_value()) << "unbalanced braces in value: " << it.key();
-        EXPECT_EQ(*keyFields, *valueFields) << "placeholder mismatch for key: " << it.key();
+        if (it.value().is_string()) {
+            const auto valueFields = formatFields(it.value().get<std::string>());
+            ASSERT_TRUE(valueFields.has_value()) << "unbalanced braces in value: " << it.key();
+            EXPECT_EQ(*keyFields, *valueFields) << "placeholder mismatch for key: " << it.key();
+            continue;
+        }
+        ASSERT_TRUE(it.value().is_object()) << "unexpected value type for key: " << it.key();
+        for (auto form = it.value().begin(); form != it.value().end(); ++form) {
+            ASSERT_TRUE(form.value().is_string())
+                << "plural form " << form.key() << " is not a string for key: " << it.key();
+            const auto formFields = formatFields(form.value().get<std::string>());
+            ASSERT_TRUE(formFields.has_value())
+                << "unbalanced braces in plural form " << form.key() << " for key: " << it.key();
+            EXPECT_EQ(*keyFields, *formFields)
+                << "placeholder mismatch in plural form " << form.key() << " for key: " << it.key();
+        }
+    }
+}
+
+TEST(ShippedCatalog, PluralEntriesHaveFullRussianForms) {
+    const auto j = loadShippedRuCatalog();
+    ASSERT_TRUE(j.is_object());
+
+    constexpr const char* kPluralKeys[] = {
+        "Nominal profile ready: {} points",
+        "Toleranced profile ready: {} points",
+        "Surface map ready: {} sections",
+        "Copied {} log lines",
+        "Log folder cleaned: {} files deleted",
+        "{} / {} entries",
+        "Toleranced Surface Profile ({}°, {} pts){}",
+        "Nominal Surface Profile ({}°, {} pts){}",
+        "Worst Section ({}°, {} pts)",
+        "{} sections available for analysis (step {:.1f}°, sampling {})",
+    };
+    for (const char* key : kPluralKeys) {
+        ASSERT_TRUE(j.contains(key)) << "missing plural translation for key: " << key;
+        const auto& entry = j.at(key);
+        ASSERT_TRUE(entry.is_object()) << "plural key must hold an object: " << key;
+        for (const char* form : {"one", "few", "many"}) {
+            EXPECT_TRUE(entry.contains(form) && entry.at(form).is_string()
+                        && !entry.at(form).get<std::string>().empty())
+                << "missing plural form '" << form << "' for key: " << key;
+        }
     }
 }
 
@@ -499,7 +541,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Estimated DDE requests:",
         "Angle step raised to {:.3f}° to stay within the request budget",
         "Analysis",
-        "Sections available for analysis: {} ({:.1f}° step, {} pts each)",
+        "{} sections available for analysis (step {:.1f}°, sampling {})",
         "Find MaxPV",
         "Maximum P-V section:",
         "  Angle: {:.2f}°",
@@ -690,7 +732,7 @@ TEST(ShippedCatalog, PreferencesKeysArePresent) {
         "Settings saved",
         "Settings applied, but the file could not be written",
         "Preferences reset to defaults",
-        "Log folder cleaned: {} file(s) deleted",
+        "Log folder cleaned: {} files deleted",
         "No log files to clean",
         "Font '{}' has no Cyrillic glyphs \xe2\x80\x94 using Segoe UI",
     };
@@ -866,4 +908,127 @@ TEST(TrFormat, AppliesCatalogTranslation) {
 // instead of letting std::format_error escape into the UI frame.
 TEST(TrFormat, BadFormatSpecFallsBackInsteadOfThrowing) {
     EXPECT_EQ(i18n::trFormat("{:z}", 42), "{:z}");
+}
+
+// --- pluralization -----------------------------------------------------------
+
+TEST(TranslatorPlural, RussianRuleSelectsOneFewMany) {
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadUser(
+        R"({"{} files": {"one": "{} файл", "few": "{} файла", "many": "{} файлов"}})"));
+    const struct { long long n; const char* expected; } cases[] = {
+        {0, "{} файлов"},   {1, "{} файл"},    {2, "{} файла"},
+        {4, "{} файла"},    {5, "{} файлов"},  {11, "{} файлов"},
+        {12, "{} файлов"},  {13, "{} файлов"}, {14, "{} файлов"},
+        {21, "{} файл"},    {22, "{} файла"},  {25, "{} файлов"},
+        {101, "{} файл"},   {102, "{} файла"}, {111, "{} файлов"},
+        {112, "{} файлов"},
+    };
+    for (const auto& c : cases) {
+        EXPECT_STREQ(t.plural("{} files", c.n), c.expected) << "count=" << c.n;
+    }
+}
+
+TEST(TranslatorPlural, EnglishRuleSelectsOneOrOther) {
+    Translator t;
+    t.setLanguage("en");
+    ASSERT_TRUE(t.loadUser(
+        R"({"{} files": {"one": "{} file", "other": "{} files"}})"));
+    EXPECT_STREQ(t.plural("{} files", 1), "{} file");
+    EXPECT_STREQ(t.plural("{} files", 0), "{} files");
+    EXPECT_STREQ(t.plural("{} files", 2), "{} files");
+}
+
+TEST(TranslatorPlural, LegacyPlainStringIsUsedForEveryCount) {
+    // Catalogs extracted before plural support hold a plain string under the
+    // plural key: keep using it for every count instead of falling back to EN.
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadUser(
+        R"({"Nominal profile ready: {} points": "Номинальный профиль готов: {} точек"})"));
+    for (long long n : {1, 2, 5, 21}) {
+        EXPECT_STREQ(t.plural("Nominal profile ready: {} points", n),
+                     "Номинальный профиль готов: {} точек") << "count=" << n;
+    }
+}
+
+TEST(TranslatorPlural, UserOverridesBuiltin) {
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadBuiltin(
+        R"({"{} section": {"one": "{} сечение", "few": "{} сечения", "many": "{} сечений"}})"));
+    ASSERT_TRUE(t.loadUser(
+        R"({"{} section": {"one": "U1 {}", "few": "U2 {}", "many": "U3 {}"}})"));
+    EXPECT_STREQ(t.plural("{} section", 1), "U1 {}");
+    EXPECT_STREQ(t.plural("{} section", 2), "U2 {}");
+    EXPECT_STREQ(t.plural("{} section", 5), "U3 {}");
+}
+
+TEST(TranslatorPlural, BuiltinCoversMissingUserForm) {
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadBuiltin(
+        R"({"{} section": {"one": "{} сечение", "few": "{} сечения", "many": "{} сечений"}})"));
+    ASSERT_TRUE(t.loadUser(R"({"{} section": {"one": "U1 {}"}})"));
+    EXPECT_STREQ(t.plural("{} section", 1), "U1 {}");
+    // few is missing in the user entry: fall through to the built-in catalog.
+    EXPECT_STREQ(t.plural("{} section", 2), "{} сечения");
+}
+
+TEST(TranslatorPlural, VariantWithWrongPlaceholdersIsDropped) {
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadUser(
+        R"({"{} files": {"one": "{} файл", "few": "файла", "many": "{} файлов"}})"));
+    EXPECT_STREQ(t.plural("{} files", 1), "{} файл");
+    EXPECT_EQ(t.plural("{} files", 2), nullptr);   // bad 'few' variant dropped
+    EXPECT_STREQ(t.plural("{} files", 5), "{} файлов");
+}
+
+TEST(TranslatorPlural, NonStringVariantsAreIgnored) {
+    Translator t;
+    t.setLanguage("ru");
+    ASSERT_TRUE(t.loadUser(
+        R"({"{} files": {"one": 42, "few": "{} файла", "many": "{} файлов"}})"));
+    EXPECT_EQ(t.plural("{} files", 1), nullptr);
+    EXPECT_STREQ(t.plural("{} files", 2), "{} файла");
+    EXPECT_STREQ(t.plural("{} files", 5), "{} файлов");
+}
+
+TEST(TranslatorPlural, NonObjectNonStringValuesAreDropped) {
+    Translator t;
+    ASSERT_TRUE(t.loadUser(R"({"{} files": 42, "Ok": "Хорошо"})"));
+    EXPECT_EQ(t.plural("{} files", 2), nullptr);
+    EXPECT_STREQ(t.tr("Ok"), "Хорошо");
+}
+
+TEST(TrFormatPlural, EnglishFallbackSelectsSingularAndPlural) {
+    auto& g = i18n::translator();
+    g.setLanguage("en");
+    ASSERT_TRUE(g.loadUser("{}"));
+    ASSERT_TRUE(g.loadBuiltin("{}"));
+    EXPECT_EQ(i18n::trFormatPlural(1, "{} point", "{} points", 1), "1 point");
+    EXPECT_EQ(i18n::trFormatPlural(0, "{} point", "{} points", 0), "0 points");
+    EXPECT_EQ(i18n::trFormatPlural(2, "{} point", "{} points", 2), "2 points");
+}
+
+TEST(TrFormatPlural, RussianCatalogObjectFormatsSelectedForm) {
+    auto& g = i18n::translator();
+    g.setLanguage("ru");
+    ASSERT_TRUE(g.loadUser(
+        R"({"{} files": {"one": "{} файл", "few": "{} файла", "many": "{} файлов"}})"));
+    const std::string one = i18n::trFormatPlural(1, "{} file", "{} files", 1);
+    const std::string few = i18n::trFormatPlural(22, "{} file", "{} files", 22);
+    const std::string many = i18n::trFormatPlural(5, "{} file", "{} files", 5);
+    g.loadUser("{}");
+    g.setLanguage("en");
+    EXPECT_EQ(one, "1 файл");
+    EXPECT_EQ(few, "22 файла");
+    EXPECT_EQ(many, "5 файлов");
+}
+
+TEST(TrFormatPlural, BadFormatSpecFallsBackInsteadOfThrowing) {
+    EXPECT_EQ(i18n::trFormatPlural(1, "{:z} file", "{:z} files", 42), "{:z} file");
+    EXPECT_EQ(i18n::trFormatPlural(2, "{:z} file", "{:z} files", 42), "{:z} files");
 }

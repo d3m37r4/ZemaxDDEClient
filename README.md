@@ -128,19 +128,9 @@ Manual build via CMake (if fine-grained control or debugging of the build proces
    ```
 
 ## 🌐 Localization
-The interface is available in **English** and **Russian**. Pick the language in **Preferences → Appearance → Language** — `Auto` follows the Windows locale; the switch applies immediately, without a restart.
+The interface is available in **English** and **Russian**.
 
-### How it works
-- Each catalog is a flat JSON file in [`src/locales/`](src/locales) where **the English text is the key**: `{"Connect to Zemax": "Подключиться к Zemax"}`. There is no `en.json` — a missing key simply falls back to the English original.
-- Catalogs are embedded in the executable as an RCDATA resource and extracted to `%LOCALAPPDATA%\ZemaxDDEClient\locales\` on the first run.
-- **Your file is never overwritten**: updates ship new keys through the embedded copy, while user edits in AppData stay untouched.
-
-### Adding a translation
-1. Wrap the user-visible string in code with `i18n::tr("English text")`, or `i18n::trFormat("Hello {}", x)` for strings with `{}` placeholders — `std::format(tr(...))` does not compile, because a format string must be a compile-time constant.
-2. Add the matching pair to `src/locales/ru.json`. The `{...}` placeholders of the translation must match the key exactly, otherwise the entry is dropped on load.
-3. Run `ctest` — the `ShippedCatalog.*` tests fail if a key used by the UI is missing from the shipped catalog.
-
-> 💡 Deliberately left untranslated: log messages, DDE diagnostics, data coming from Zemax, unit suffixes (`mm`, `µm`, `P-V`) and colormap names.
+Translations live in i18n-format catalogs in [`src/locales/`](src/locales). The catalogs are embedded in the executable as an RCDATA resource and extracted to `%LOCALAPPDATA%\ZemaxDDEClient\locales\` on first run. That file can be edited to your liking and is never overwritten by updates.
 
 ## 📄 License
 This project is licensed under the [MIT License](https://github.com/d3m37r4/ZemaxDDEClient/blob/main/LICENSE).

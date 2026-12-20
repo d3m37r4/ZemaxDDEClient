@@ -15,6 +15,7 @@
 
 using i18n::tr;
 using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
     void GuiManager::renderSurfaceProfileInspector() {
@@ -182,8 +183,11 @@ namespace gui {
                                 nominal.sampling = result.sampling;
                                 nominal.angle = result.angle;
                                 nominal.sagDataPoints = result.sagDataPoints;
-                                notify::success(trFormat("Nominal profile ready: {} points",
-                                                            nominal.sagDataPoints.size()));
+                                const auto pointCount = static_cast<long long>(nominal.sagDataPoints.size());
+                            notify::success(trFormatPlural(pointCount,
+                                "Nominal profile ready: {} point",
+                                "Nominal profile ready: {} points",
+                                pointCount));
                             };
                             m_profileService->startCalculation(state.nominalSurfaceIndex, state.nominalSampling, state.nominalAngle, TaskSource::NominalSurfaceProfile);
                         }
@@ -339,8 +343,11 @@ namespace gui {
                                 toleranced.sampling = result.sampling;
                                 toleranced.angle = result.angle;
                                 toleranced.sagDataPoints = result.sagDataPoints;
-                                notify::success(trFormat("Toleranced profile ready: {} points",
-                                                            toleranced.sagDataPoints.size()));
+                                const auto pointCount = static_cast<long long>(toleranced.sagDataPoints.size());
+                                notify::success(trFormatPlural(pointCount,
+                                    "Toleranced profile ready: {} point",
+                                    "Toleranced profile ready: {} points",
+                                    pointCount));
                             };
                             m_profileService->startCalculation(state.tolerancedSurfaceIndex, state.tolerancedSampling, state.tolerancedAngle, TaskSource::TolerancedSurfaceProfile);
                         }

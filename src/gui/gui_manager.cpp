@@ -27,6 +27,7 @@
 
 using i18n::tr;
 using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
 namespace {
@@ -241,7 +242,10 @@ void GuiManager::render() {
 
         if (m_profileService->m_showTolerancedProfileWindow) {
             if (tolSurface.isValid()) {
-                std::string title = trFormat("Toleranced Surface Profile ({}°, {} pts){}",
+                const auto sampling = static_cast<long long>(tolSurface.sampling);
+                std::string title = trFormatPlural(sampling,
+                    "Toleranced Surface Profile ({}°, {} pt){}",
+                    "Toleranced Surface Profile ({}°, {} pts){}",
                     tolSurface.angle, tolSurface.sampling, slotTag(tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showTolerancedProfileWindow, "plot:ShowTolerancedProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
@@ -252,7 +256,10 @@ void GuiManager::render() {
 
         if (m_profileService->m_showNominalProfileWindow) {
             if (nomSurface.isValid()) {
-                std::string title = trFormat("Nominal Surface Profile ({}°, {} pts){}",
+                const auto sampling = static_cast<long long>(nomSurface.sampling);
+                std::string title = trFormatPlural(sampling,
+                    "Nominal Surface Profile ({}°, {} pt){}",
+                    "Nominal Surface Profile ({}°, {} pts){}",
                     nomSurface.angle, nomSurface.sampling, slotTag(nomSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showNominalProfileWindow, "plot:ShowNominalProfileWindow", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
@@ -329,7 +336,11 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionProfile, "plot:ShowWorstSectionProfile", [&]() {
                     m_profileService->renderToolbar(profileUnits, false);
                     auto& wp = mapService->m_worstProfileData;
-                    std::string title = trFormat("Worst Section ({}°, {} pts)", wp.angle, wp.sampling);
+                    const auto sampling = static_cast<long long>(wp.sampling);
+                    std::string title = trFormatPlural(sampling,
+                        "Worst Section ({}°, {} pt)",
+                        "Worst Section ({}°, {} pts)",
+                        wp.angle, wp.sampling);
                     m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, ImVec2(-1, -1));
                 });
             } else {
