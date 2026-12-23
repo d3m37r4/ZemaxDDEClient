@@ -78,39 +78,58 @@ namespace ImGuiUtils {
         return value;
     }
 
-    /// Height reserved under a plot for its caption line.
+    /// Height reserved under a plot for its caption line (text line plus
+    /// symmetric top/bottom air inside the plot card).
     inline float PlotCaptionHeight() {
-        return ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
+        return ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y * 2.0f;
     }
 
-    /// Shrinks the requested plot height so the caption drawn below the X axis
-    /// stays inside the same window frame and in the export crop.
-    inline ImVec2 PlotSizeWithCaption(const ImVec2& size) {
+    /// Total size the plot card (plot widget + caption strip) would occupy,
+    /// resolving negative "fill the available area" components like ImGui does.
+    inline ImVec2 PlotTotalSize(const ImVec2& size) {
         ImVec2 out = size;
-        const float captionHeight = PlotCaptionHeight();
-        if (out.y < 0.0f) {
-            out.y = ImGui::GetContentRegionAvail().y - captionHeight;
-        } else {
-            out.y = std::max(1.0f, out.y - captionHeight);
+        if (out.x < 0.0f || out.y < 0.0f) {
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            if (out.x < 0.0f) out.x = std::max(4.0f, avail.x + out.x);
+            if (out.y < 0.0f) out.y = std::max(4.0f, avail.y + out.y);
         }
         return out;
     }
 
-    /// Draws the plot caption centered below the plot widget and computes the
-    /// crop (plot frame + caption) used by the plot image export.
+    /// Shrinks the requested plot height so the caption below the X axis stays
+    /// inside the same card and in the export crop.
+    inline ImVec2 PlotSizeWithCaption(const ImVec2& size) {
+        ImVec2 out = PlotTotalSize(size);
+        out.y = std::max(1.0f, out.y - PlotCaptionHeight());
+        return out;
+    }
+
+    /// Draws the shared card background (matching the plot frame colors) that
+    /// covers both the plot and the caption strip, so the caption does not sit
+    /// on a contrasting window-background band.
+    inline void DrawPlotCard(const ImVec2& pos, const ImVec2& size) {
+        const ImVec2 max(pos.x + size.x, pos.y + size.y);
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            pos, max, ImGui::GetColorU32(ImGuiCol_FrameBg), ImGui::GetStyle().FrameRounding);
+        const float borderSize = ImGui::GetStyle().FrameBorderSize;
+        if (borderSize > 0.0f) {
+            ImGui::GetWindowDrawList()->AddRect(
+                pos, max, ImGui::GetColorU32(ImGuiCol_Border),
+                ImGui::GetStyle().FrameRounding, ImDrawFlags_None, borderSize);
+        }
+    }
+
+    /// Draws the plot caption centered below the plot frame (same card) and
+    /// returns the full card rect used by the plot image export.
     inline void DrawPlotCaption(const char* caption, const ImVec2& framePos, const ImVec2& frameSize,
                                 ImVec2& outPos, ImVec2& outSize) {
         outPos = framePos;
-        outSize = frameSize;
+        outSize = ImVec2(frameSize.x, frameSize.y + PlotCaptionHeight());
         if (!caption || !*caption) return;
         const float textWidth = ImGui::CalcTextSize(caption).x;
-        const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(framePos.x + std::max(0.0f, (frameSize.x - textWidth) * 0.5f),
-                                         cursor.y));
-        ImGui::TextUnformatted(caption);
-        const ImVec2 captionMax = ImGui::GetItemRectMax();
-        outSize = ImVec2(std::max(framePos.x + frameSize.x, captionMax.x) - framePos.x,
-                         std::max(framePos.y + frameSize.y, captionMax.y) - framePos.y);
+        const ImVec2 textPos(framePos.x + std::max(0.0f, (frameSize.x - textWidth) * 0.5f),
+                             framePos.y + frameSize.y + ImGui::GetStyle().ItemSpacing.y);
+        ImGui::GetWindowDrawList()->AddText(textPos, ImGui::GetColorU32(ImGuiCol_Text), caption);
     }
 
     /// Menu-bar item "Reset Zoom" for the detached-plot toolbar; records a

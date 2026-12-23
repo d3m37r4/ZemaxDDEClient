@@ -215,6 +215,9 @@ namespace gui {
             notify::copied(tr("surface profile data (CSV)"));
         }
 
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
         if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
@@ -229,7 +232,7 @@ namespace gui {
             ImPlot::EndPlot();
 
             // Caption under the X axis names the chart; the export crop covers
-            // both the plot frame and the caption line.
+            // the whole card (plot frame + caption strip).
             ImVec2 capturePos, captureSize;
             ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
             ImGuiUtils::SetPlotFrameSize(captureSize);
@@ -239,6 +242,8 @@ namespace gui {
                                          ImGuiUtils::PlotExportResolution());
             }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 
     void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const char* caption,
@@ -276,6 +281,9 @@ namespace gui {
             notify::copied(tr("profile comparison data (CSV)"));
         }
 
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
         if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
@@ -300,6 +308,8 @@ namespace gui {
                                          ImGuiUtils::PlotExportResolution());
             }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 
     void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const char* caption,
@@ -338,6 +348,9 @@ namespace gui {
             notify::copied(tr("deviation data (CSV)"));
         }
 
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
         if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
@@ -360,5 +373,7 @@ namespace gui {
                                          ImGuiUtils::PlotExportResolution());
             }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 }

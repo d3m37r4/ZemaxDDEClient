@@ -293,6 +293,8 @@ namespace gui {
 
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot3D::PushStyleColor(ImPlot3DCol_FrameBg, ImVec4(0, 0, 0, 0));
         if (ImPlot3D::BeginPlot("##Surface3D_Lines", ImGuiUtils::PlotSizeWithCaption(size), ImPlot3DFlags_NoLegend)) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
@@ -423,6 +425,7 @@ namespace gui {
                                          ImGuiUtils::PlotExportResolution());
             }
         }
+        ImPlot3D::PopStyleColor();
     }
 
     void SurfaceIrregularityMapService::renderDeviationSurfacePlotLines(const ImVec2& size,
@@ -458,6 +461,8 @@ namespace gui {
 
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot3D::PushStyleColor(ImPlot3DCol_FrameBg, ImVec4(0, 0, 0, 0));
         if (ImPlot3D::BeginPlot("##Deviation3D_Lines", ImGuiUtils::PlotSizeWithCaption(size), ImPlot3DFlags_NoLegend)) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
@@ -584,5 +589,6 @@ namespace gui {
                                          ImGuiUtils::PlotExportResolution());
             }
         }
+        ImPlot3D::PopStyleColor();
     }
 }
