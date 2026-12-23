@@ -67,7 +67,10 @@ namespace app::services {
         double tolerancedSamplingAdjustedAt = 0.0;
         double tolerancedAngleStepAdjustedAt = 0.0;
 
-        AxisUnits units;
+        // Units belong to each plot window: a setting changed in one window
+        // must not rescale another one.
+        AxisUnits surfaceUnits;
+        AxisUnits deviationUnits;
     };
 
     using app::models::MaxPVResult;

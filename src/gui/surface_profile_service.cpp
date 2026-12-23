@@ -184,7 +184,8 @@ namespace gui {
         ImGui::EndMenuBar();
     }
 
-    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const app::models::SurfaceData& surface, const ImVec2& size) {
+    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const app::models::SurfaceData& surface,
+                                                         const app::services::AxisUnits& units, const ImVec2& size) {
         if (surface.sagDataPoints.empty()) return;
 
         auto [x_vals, y_vals] = app::services::extractSagCoordinates(surface);
@@ -192,7 +193,6 @@ namespace gui {
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 
@@ -236,14 +236,15 @@ namespace gui {
         }
     }
 
-    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const app::models::SurfaceData& nominal, const app::models::SurfaceData& toleranced, const ImVec2& size) {
+    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const app::models::SurfaceData& nominal,
+                                                            const app::models::SurfaceData& toleranced,
+                                                            const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
         auto [x_tol, y_tol] = app::services::extractSagCoordinates(toleranced);
         const bool showGrid = m_settingsManager ? m_settingsManager->showGridByDefault() : true;
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 
@@ -290,7 +291,9 @@ namespace gui {
         }
     }
 
-    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const app::models::SurfaceData& nominal, const app::models::SurfaceData& toleranced, const ImVec2& size) {
+    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const app::models::SurfaceData& nominal,
+                                                           const app::models::SurfaceData& toleranced,
+                                                           const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
         auto [x_tol, y_tol] = app::services::extractSagCoordinates(toleranced);
 
@@ -305,7 +308,6 @@ namespace gui {
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 

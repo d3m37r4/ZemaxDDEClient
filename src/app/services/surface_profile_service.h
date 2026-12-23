@@ -42,7 +42,14 @@ namespace app::services {
         double tolerancedSamplingAdjustedAt = 0.0;
         double tolerancedAngleAdjustedAt = 0.0;
 
-        AxisUnits units;
+        // Units belong to each plot window: a setting changed in one window
+        // must not rescale another one.
+        AxisUnits tolerancedUnits;
+        AxisUnits nominalUnits;
+        AxisUnits comparisonUnits;
+        AxisUnits deviationUnits;
+        AxisUnits worstProfileUnits;
+        AxisUnits worstDeviationUnits;
     };
 
     std::pair<std::vector<double>, std::vector<double>> extractSagCoordinates(const app::models::SurfaceData& surface);

@@ -260,7 +260,8 @@ namespace {
 
 namespace gui {
 
-    void SurfaceIrregularityMapService::renderSurfacePlotLines(const ImVec2& size) {
+    void SurfaceIrregularityMapService::renderSurfacePlotLines(const ImVec2& size,
+                                                               const app::services::AxisUnits& units) {
         if (getProfiles().empty()) return;
         registerAppColormaps();
 
@@ -280,9 +281,9 @@ namespace gui {
         // breaks as soon as the angle rounding or the step differs.
         const int worstIndex = getMaxPVResult().has_value() ? getMaxPVResult()->profileIndex : -1;
 
-        const double scaleX = gui::unitScaleFactor(m_windowState.units.x);
-        const double scaleY = gui::unitScaleFactor(m_windowState.units.y);
-        const double scaleZ = gui::unitScaleFactor(m_windowState.units.z);
+        const double scaleX = gui::unitScaleFactor(units.x);
+        const double scaleY = gui::unitScaleFactor(units.y);
+        const double scaleZ = gui::unitScaleFactor(units.z);
 
         const float sagMin = ranges.sagValid ? ranges.sagMin * static_cast<float>(scaleZ) : 0.0f;
         const float sagMax = ranges.sagValid ? ranges.sagMax * static_cast<float>(scaleZ) : 1.0f;
@@ -297,9 +298,9 @@ namespace gui {
             std::vector<ImVec2> overlay;
             ImVec2 overlayRectMin(0.0f, 0.0f);
             ImVec2 overlayRectMax(0.0f, 0.0f);
-            const char* unitX = gui::displayUnitName(m_windowState.units.x);
-            const char* unitY = gui::displayUnitName(m_windowState.units.y);
-            const char* unitZ = gui::displayUnitName(m_windowState.units.z);
+            const char* unitX = gui::displayUnitName(units.x);
+            const char* unitY = gui::displayUnitName(units.y);
+            const char* unitZ = gui::displayUnitName(units.z);
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("Z ({})", unitZ).c_str());
@@ -418,7 +419,8 @@ namespace gui {
         }
     }
 
-    void SurfaceIrregularityMapService::renderDeviationSurfacePlotLines(const ImVec2& size) {
+    void SurfaceIrregularityMapService::renderDeviationSurfacePlotLines(const ImVec2& size,
+                                                                        const app::services::AxisUnits& units) {
         if (getProfiles().empty() || !m_nominalSurfaceData.isValid()) return;
         registerAppColormaps();
 
@@ -438,9 +440,9 @@ namespace gui {
         // breaks as soon as the angle rounding or the step differs.
         const int worstIndex = getMaxPVResult().has_value() ? getMaxPVResult()->profileIndex : -1;
 
-        const double scaleX = gui::unitScaleFactor(m_windowState.units.x);
-        const double scaleY = gui::unitScaleFactor(m_windowState.units.y);
-        const double scaleZ = gui::unitScaleFactor(m_windowState.units.z);
+        const double scaleX = gui::unitScaleFactor(units.x);
+        const double scaleY = gui::unitScaleFactor(units.y);
+        const double scaleZ = gui::unitScaleFactor(units.z);
 
         const float devMin = ranges.devValid ? ranges.devMin * static_cast<float>(scaleZ) : 0.0f;
         const float devMax = ranges.devValid ? ranges.devMax * static_cast<float>(scaleZ) : 1.0f;
@@ -455,9 +457,9 @@ namespace gui {
             std::vector<ImVec2> overlay;
             ImVec2 overlayRectMin(0.0f, 0.0f);
             ImVec2 overlayRectMax(0.0f, 0.0f);
-            const char* unitX = gui::displayUnitName(m_windowState.units.x);
-            const char* unitY = gui::displayUnitName(m_windowState.units.y);
-            const char* unitZ = gui::displayUnitName(m_windowState.units.z);
+            const char* unitX = gui::displayUnitName(units.x);
+            const char* unitY = gui::displayUnitName(units.y);
+            const char* unitZ = gui::displayUnitName(units.z);
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("ΔSag ({})", unitZ).c_str());

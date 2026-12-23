@@ -233,8 +233,7 @@ void GuiManager::render() {
         m_pWndMgr->RenderAll();
     }
 
-    auto& profileUnits = m_profileService->m_windowState.units;
-    auto& mapUnits = m_irregularityMapService->m_windowState.units;
+    auto& profileState = m_profileService->m_windowState;
 
     {
         auto& tolSurface = m_profileService->m_tolerancedSurfaceData;
@@ -248,8 +247,9 @@ void GuiManager::render() {
                     "Toleranced Surface Profile ({}°, {} pts){}",
                     tolSurface.angle, tolSurface.sampling, slotTag(tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showTolerancedProfileWindow, "plot:ShowTolerancedProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot(tr("Toleranced"), tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.tolerancedUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderSurfaceProfilePlot(tr("Toleranced"), tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -262,8 +262,9 @@ void GuiManager::render() {
                     "Nominal Surface Profile ({}°, {} pts){}",
                     nomSurface.angle, nomSurface.sampling, slotTag(nomSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showNominalProfileWindow, "plot:ShowNominalProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot(tr("Nominal"), nomSurface, ImVec2(-1, -1));
+                    auto& units = profileState.nominalUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderSurfaceProfilePlot(tr("Nominal"), nomSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -273,8 +274,9 @@ void GuiManager::render() {
                 std::string title = trFormat("Surface Profile Comparison{}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showComparisonProfileWindow, "plot:ShowComparisonProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", nomSurface, tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.comparisonUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -284,8 +286,9 @@ void GuiManager::render() {
                 std::string title = trFormat("Surface Profile Irregularity (PV){}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showDeviationProfileWindow, "plot:ShowDeviationProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", nomSurface, tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.deviationUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -299,12 +302,13 @@ void GuiManager::render() {
                 std::string title = trFormat("Surface Map 3D{}",
                     slotTag(mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showTolerancedSurfaceMap, "plot:ShowTolerancedSurfaceMap", [&]() {
-                    m_profileService->renderToolbar(mapUnits, true,
+                    auto& units = mapService->m_windowState.surfaceUnits;
+                    m_profileService->renderToolbar(units, true,
                         &mapService->m_windowState.selectedColormapSurface,
                         &mapService->m_windowState.highlightWorstSurface,
                         mapService->m_windowState.worstColorSurface,
                         &mapService->m_windowState.renderMode);
-                    mapService->renderSurfacePlotLines(ImVec2(-1, -1));
+                    mapService->renderSurfacePlotLines(ImVec2(-1, -1), units);
                 });
             } else {
                 mapService->m_showTolerancedSurfaceMap = false;
@@ -317,12 +321,13 @@ void GuiManager::render() {
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showDeviationSurfaceMap, "plot:ShowDeviationSurfaceMap", [&]() {
-                    m_profileService->renderToolbar(mapUnits, true,
+                    auto& units = mapService->m_windowState.deviationUnits;
+                    m_profileService->renderToolbar(units, true,
                         &mapService->m_windowState.selectedColormapDeviation,
                         &mapService->m_windowState.highlightWorstDeviation,
                         mapService->m_windowState.worstColorDeviation,
                         &mapService->m_windowState.renderMode);
-                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1));
+                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1), units);
                 });
             } else {
                 mapService->m_showDeviationSurfaceMap = false;
@@ -334,14 +339,15 @@ void GuiManager::render() {
                 std::string title = trFormat("Worst Section Profile{}",
                     slotTag(mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionProfile, "plot:ShowWorstSectionProfile", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
+                    auto& units = profileState.worstProfileUnits;
+                    m_profileService->renderToolbar(units, false);
                     auto& wp = mapService->m_worstProfileData;
                     const auto sampling = static_cast<long long>(wp.sampling);
                     std::string title = trFormatPlural(sampling,
                         "Worst Section ({}°, {} pt)",
                         "Worst Section ({}°, {} pts)",
                         wp.angle, wp.sampling);
-                    m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, ImVec2(-1, -1));
+                    m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, units, ImVec2(-1, -1));
                 });
             } else {
                 mapService->m_showWorstSectionProfile = false;
@@ -355,10 +361,11 @@ void GuiManager::render() {
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionDeviation, "plot:ShowWorstSectionDeviation", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
+                    auto& units = profileState.worstDeviationUnits;
+                    m_profileService->renderToolbar(units, false);
                     m_profileService->renderProfileDeviationPlot("##WorstDeviation",
                         mapService->m_nominalSurfaceData,
-                        mapService->m_worstProfileData, ImVec2(-1, -1));
+                        mapService->m_worstProfileData, units, ImVec2(-1, -1));
                 });
             } else {
                 mapService->m_showWorstSectionDeviation = false;
