@@ -261,7 +261,8 @@ namespace {
 namespace gui {
 
     void SurfaceIrregularityMapService::renderSurfacePlotLines(const ImVec2& size,
-                                                               const app::services::AxisUnits& units) {
+                                                               const app::services::AxisUnits& units,
+                                                               const char* caption) {
         if (getProfiles().empty()) return;
         registerAppColormaps();
 
@@ -292,9 +293,7 @@ namespace gui {
 
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
-        if (ImPlot3D::BeginPlot("##Surface3D_Lines", size, ImPlot3DFlags_NoLegend)) {
-            // Export the whole plot frame (axes, legend and margins included),
-            // not only the inner 3D render rect.
+        if (ImPlot3D::BeginPlot("##Surface3D_Lines", ImGuiUtils::PlotSizeWithCaption(size), ImPlot3DFlags_NoLegend)) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
             const int numAngles = getTotalAngles() * 2;
@@ -308,17 +307,10 @@ namespace gui {
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("Z ({})", unitZ).c_str());
-            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestReset) {
                 resetViewSetup(-semiDiameter * scaleX, semiDiameter * scaleX,
                                -semiDiameter * scaleY, semiDiameter * scaleY,
                                sagMin, sagMax);
-            }
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "map", m_nominalSurfaceData,
-                                         ImGui::GetWindowDrawList(),
-                                         framePos, frameSize,
-                                         ImGuiUtils::PlotExportResolution());
             }
             const int cmapIdx = std::clamp(m_windowState.selectedColormapSurface,
                                            0, static_cast<int>(std::size(kColormapNames)) - 1);
@@ -420,11 +412,22 @@ namespace gui {
                             ImVec4(m_windowState.worstColorSurface[0], m_windowState.worstColorSurface[1],
                                    m_windowState.worstColorSurface[2], 1.0f),
                             overlayRectMin, overlayRectMax);
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "map", m_nominalSurfaceData,
+                                         ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
         }
     }
 
     void SurfaceIrregularityMapService::renderDeviationSurfacePlotLines(const ImVec2& size,
-                                                                        const app::services::AxisUnits& units) {
+                                                                        const app::services::AxisUnits& units,
+                                                                        const char* caption) {
         if (getProfiles().empty() || !m_nominalSurfaceData.isValid()) return;
         registerAppColormaps();
 
@@ -455,9 +458,7 @@ namespace gui {
 
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
-        if (ImPlot3D::BeginPlot("##Deviation3D_Lines", size, ImPlot3DFlags_NoLegend)) {
-            // Export the whole plot frame (axes, legend and margins included),
-            // not only the inner 3D render rect.
+        if (ImPlot3D::BeginPlot("##Deviation3D_Lines", ImGuiUtils::PlotSizeWithCaption(size), ImPlot3DFlags_NoLegend)) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
             const int numAngles = getTotalAngles() * 2;
@@ -471,17 +472,10 @@ namespace gui {
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("ΔSag ({})", unitZ).c_str());
-            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestReset) {
                 resetViewSetup(-semiDiameter * scaleX, semiDiameter * scaleX,
                                -semiDiameter * scaleY, semiDiameter * scaleY,
                                devMin, devMax);
-            }
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "devmap", m_nominalSurfaceData,
-                                         ImGui::GetWindowDrawList(),
-                                         framePos, frameSize,
-                                         ImGuiUtils::PlotExportResolution());
             }
             const int cmapIdx = std::clamp(m_windowState.selectedColormapDeviation,
                                            0, static_cast<int>(std::size(kColormapNames)) - 1);
@@ -579,6 +573,16 @@ namespace gui {
                             ImVec4(m_windowState.worstColorDeviation[0], m_windowState.worstColorDeviation[1],
                                    m_windowState.worstColorDeviation[2], 1.0f),
                             overlayRectMin, overlayRectMax);
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "devmap", m_nominalSurfaceData,
+                                         ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
         }
     }
 }

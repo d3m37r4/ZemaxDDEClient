@@ -78,6 +78,41 @@ namespace ImGuiUtils {
         return value;
     }
 
+    /// Height reserved under a plot for its caption line.
+    inline float PlotCaptionHeight() {
+        return ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
+    }
+
+    /// Shrinks the requested plot height so the caption drawn below the X axis
+    /// stays inside the same window frame and in the export crop.
+    inline ImVec2 PlotSizeWithCaption(const ImVec2& size) {
+        ImVec2 out = size;
+        const float captionHeight = PlotCaptionHeight();
+        if (out.y < 0.0f) {
+            out.y = ImGui::GetContentRegionAvail().y - captionHeight;
+        } else {
+            out.y = std::max(1.0f, out.y - captionHeight);
+        }
+        return out;
+    }
+
+    /// Draws the plot caption centered below the plot widget and computes the
+    /// crop (plot frame + caption) used by the plot image export.
+    inline void DrawPlotCaption(const char* caption, const ImVec2& framePos, const ImVec2& frameSize,
+                                ImVec2& outPos, ImVec2& outSize) {
+        outPos = framePos;
+        outSize = frameSize;
+        if (!caption || !*caption) return;
+        const float textWidth = ImGui::CalcTextSize(caption).x;
+        const ImVec2 cursor = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos(ImVec2(framePos.x + std::max(0.0f, (frameSize.x - textWidth) * 0.5f),
+                                         cursor.y));
+        ImGui::TextUnformatted(caption);
+        const ImVec2 captionMax = ImGui::GetItemRectMax();
+        outSize = ImVec2(std::max(framePos.x + frameSize.x, captionMax.x) - framePos.x,
+                         std::max(framePos.y + frameSize.y, captionMax.y) - framePos.y);
+    }
+
     /// Menu-bar item "Reset Zoom" for the detached-plot toolbar; records a
     /// one-shot fit request for the current window. The toolbar and the
     /// detached plot render into one ImGui window even though they belong to

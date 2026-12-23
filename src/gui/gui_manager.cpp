@@ -249,7 +249,8 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showTolerancedProfileWindow, "plot:ShowTolerancedProfileWindow", [&]() {
                     auto& units = profileState.tolerancedUnits;
                     m_profileService->renderToolbar(units, false);
-                    m_profileService->renderSurfaceProfilePlot(tr("Toleranced"), tolSurface, units, ImVec2(-1, -1));
+                    m_profileService->renderSurfaceProfilePlot("##TolerancedProfile", title.c_str(),
+                                                               tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -264,7 +265,8 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showNominalProfileWindow, "plot:ShowNominalProfileWindow", [&]() {
                     auto& units = profileState.nominalUnits;
                     m_profileService->renderToolbar(units, false);
-                    m_profileService->renderSurfaceProfilePlot(tr("Nominal"), nomSurface, units, ImVec2(-1, -1));
+                    m_profileService->renderSurfaceProfilePlot("##NominalProfile", title.c_str(),
+                                                               nomSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -276,7 +278,8 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showComparisonProfileWindow, "plot:ShowComparisonProfileWindow", [&]() {
                     auto& units = profileState.comparisonUnits;
                     m_profileService->renderToolbar(units, false);
-                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", nomSurface, tolSurface, units, ImVec2(-1, -1));
+                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", title.c_str(),
+                                                                  nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -288,7 +291,8 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showDeviationProfileWindow, "plot:ShowDeviationProfileWindow", [&]() {
                     auto& units = profileState.deviationUnits;
                     m_profileService->renderToolbar(units, false);
-                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", nomSurface, tolSurface, units, ImVec2(-1, -1));
+                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", title.c_str(),
+                                                                 nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -308,7 +312,7 @@ void GuiManager::render() {
                         &mapService->m_windowState.highlightWorstSurface,
                         mapService->m_windowState.worstColorSurface,
                         &mapService->m_windowState.renderModeSurface);
-                    mapService->renderSurfacePlotLines(ImVec2(-1, -1), units);
+                    mapService->renderSurfacePlotLines(ImVec2(-1, -1), units, title.c_str());
                 });
             } else {
                 mapService->m_showTolerancedSurfaceMap = false;
@@ -327,7 +331,7 @@ void GuiManager::render() {
                         &mapService->m_windowState.highlightWorstDeviation,
                         mapService->m_windowState.worstColorDeviation,
                         &mapService->m_windowState.renderModeDeviation);
-                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1), units);
+                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1), units, title.c_str());
                 });
             } else {
                 mapService->m_showDeviationSurfaceMap = false;
@@ -343,11 +347,12 @@ void GuiManager::render() {
                     m_profileService->renderToolbar(units, false);
                     auto& wp = mapService->m_worstProfileData;
                     const auto sampling = static_cast<long long>(wp.sampling);
-                    std::string title = trFormatPlural(sampling,
+                    std::string caption = trFormatPlural(sampling,
                         "Worst Section ({}°, {} pt)",
                         "Worst Section ({}°, {} pts)",
-                        wp.angle, wp.sampling);
-                    m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, units, ImVec2(-1, -1));
+                        wp.angle, wp.sampling) + slotTag(wp.sourceSlot);
+                    m_profileService->renderSurfaceProfilePlot("##WorstSectionProfile", caption.c_str(),
+                                                               wp, units, ImVec2(-1, -1));
                 });
             } else {
                 mapService->m_showWorstSectionProfile = false;
@@ -363,7 +368,7 @@ void GuiManager::render() {
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionDeviation, "plot:ShowWorstSectionDeviation", [&]() {
                     auto& units = profileState.worstDeviationUnits;
                     m_profileService->renderToolbar(units, false);
-                    m_profileService->renderProfileDeviationPlot("##WorstDeviation",
+                    m_profileService->renderProfileDeviationPlot("##WorstDeviation", title.c_str(),
                         mapService->m_nominalSurfaceData,
                         mapService->m_worstProfileData, units, ImVec2(-1, -1));
                 });

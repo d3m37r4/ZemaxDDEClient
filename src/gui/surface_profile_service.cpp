@@ -184,7 +184,8 @@ namespace gui {
         ImGui::EndMenuBar();
     }
 
-    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const app::models::SurfaceData& surface,
+    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const char* caption,
+                                                         const app::models::SurfaceData& surface,
                                                          const app::services::AxisUnits& units, const ImVec2& size) {
         if (surface.sagDataPoints.empty()) return;
 
@@ -214,7 +215,7 @@ namespace gui {
             notify::copied(tr("surface profile data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
@@ -223,23 +224,25 @@ namespace gui {
                               std::format("Sag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            // Plots are requested with size (-1,-1) ("fill the area"), so the
-            // effective frame size is only known here. Save Image uses the
-            // whole plot frame (title, legend, axes included) as the 1x
-            // baseline for resolution and aspect lock.
-            ImGuiUtils::SetPlotFrameSize(frameSize);
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "sag", surface, ImGui::GetWindowDrawList(),
-                                         framePos, frameSize,
-                                         ImGuiUtils::PlotExportResolution());
-            }
             ImPlot::PlotLine(tr("Surface"), x_scaled.data(), y_scaled.data(), x_scaled.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            // Caption under the X axis names the chart; the export crop covers
+            // both the plot frame and the caption line.
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "sag", surface, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
         }
     }
 
-    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const app::models::SurfaceData& nominal,
+    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const char* caption,
+                                                            const app::models::SurfaceData& nominal,
                                                             const app::models::SurfaceData& toleranced,
                                                             const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
@@ -273,7 +276,7 @@ namespace gui {
             notify::copied(tr("profile comparison data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
@@ -282,21 +285,25 @@ namespace gui {
                               std::format("Sag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(frameSize);
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "compare", nominal, ImGui::GetWindowDrawList(),
-                                         framePos, frameSize,
-                                         ImGuiUtils::PlotExportResolution());
-            }
             ImPlot::PlotLine(tr("Nominal"), x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::PlotLine(tr("Toleranced"), x_tol_s.data(), y_tol_s.data(), x_tol_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "compare", nominal, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
         }
     }
 
-    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const app::models::SurfaceData& nominal,
+    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const char* caption,
+                                                           const app::models::SurfaceData& nominal,
                                                            const app::models::SurfaceData& toleranced,
                                                            const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
@@ -331,7 +338,7 @@ namespace gui {
             notify::copied(tr("deviation data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
             const ImVec2 framePos = ImGui::GetItemRectMin();
             const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
@@ -340,15 +347,18 @@ namespace gui {
                               std::format("ΔSag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(frameSize);
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
-                                         framePos, frameSize,
-                                         ImGuiUtils::PlotExportResolution());
-            }
             ImPlot::PlotLine(tr("Deviation"), x_s.data(), y_s.data(), x_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
         }
     }
 }
