@@ -66,8 +66,10 @@ namespace ImGuiUtils {
         return &ImGui::GetCurrentWindow()->StateStorage;
     }
 
-    inline void SetPlotRequest(int value) {
-        PlotStorage()->SetInt(PlotRequestFlagId(), value);
+    /// Explicit host storage matters inside an overflow popup menu: the
+    /// current window there is the popup, not the plot window.
+    inline void SetPlotRequest(int value, ImGuiStorage* storage = nullptr) {
+        (storage ? storage : PlotStorage())->SetInt(PlotRequestFlagId(), value);
     }
 
     inline int ConsumePlotRequest() {
@@ -139,19 +141,27 @@ namespace ImGuiUtils {
     /// request without flag plumbing. The same-frame consumer applies the
     /// result to the first plot the window creates (ImPlot::SetNextAxesToFit
     /// before 2D BeginPlot, Always-cond Setup calls inside 3D BeginPlot).
-    inline void ResetZoomMenuItem() {
-        const std::string label = std::string{ICON_FA_EXPAND " "} + i18n::tr("Reset Zoom");
-        if (ImGui::MenuItem(label.c_str())) {
-            SetPlotRequest(kPlotRequestReset);
+    inline std::string ResetZoomMenuLabel() {
+        return std::string{ICON_FA_EXPAND " "} + i18n::tr("Reset Zoom");
+    }
+
+    inline std::string CopyDataMenuLabel() {
+        return std::string{ICON_FA_COPY " "} + i18n::tr("Copy Data");
+    }
+
+    inline std::string SaveImageMenuLabel() {
+        return std::string{ICON_FA_IMAGE " "} + i18n::tr("Save Image");
+    }
+
+    inline void ResetZoomMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(ResetZoomMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestReset, storage);
         }
     }
 
-    /// Menu-bar item "Copy Data" for the detached-plot toolbar; records a
-    /// one-shot copy request. The plot consumer turns it into clipboard text.
-    inline void CopyDataMenuItem() {
-        const std::string label = std::string{ICON_FA_COPY " "} + i18n::tr("Copy Data");
-        if (ImGui::MenuItem(label.c_str())) {
-            SetPlotRequest(kPlotRequestCopy);
+    inline void CopyDataMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(CopyDataMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestCopy, storage);
         }
     }
 
@@ -187,17 +197,18 @@ namespace ImGuiUtils {
     /// (the file format is picked in the native save dialog). Width/height
     /// default to the plot size; "Lock aspect" keeps the on-screen ratio.
     ///
-    /// Every key targets the HOST window's storage, captured before
-    /// BeginMenu(): a menu is a popup window with its own ImGuiStorage, so
-    /// ImGui::GetStateStorage() inside it would never reach the plot consumer.
-    inline void SaveImageMenu() {
-        ImGuiStorage* storage = PlotStorage();
+    /// Every key targets the HOST window's storage, captured before the menu
+    /// opens: a menu/popup has its own ImGuiStorage, so a lookup inside it
+    /// would never reach the plot consumer. The overflow toolbar passes the
+    /// host storage explicitly.
+    inline void SaveImageMenu(ImGuiStorage* targetStorage = nullptr) {
+        ImGuiStorage* storage = targetStorage ? targetStorage : PlotStorage();
         const float frameWidth = storage->GetFloat(PlotStorageKey("PlotFrameWidth"), 0.0f);
         const float frameHeight = storage->GetFloat(PlotStorageKey("PlotFrameHeight"), 0.0f);
         const int fallbackWidth = frameWidth > 0.0f ? static_cast<int>(frameWidth) : 1280;
         const int fallbackHeight = frameHeight > 0.0f ? static_cast<int>(frameHeight) : 720;
 
-        const std::string menuLabel = std::string{ICON_FA_IMAGE " "} + i18n::tr("Save Image");
+        const std::string menuLabel = SaveImageMenuLabel();
         if (!ImGui::BeginMenu(menuLabel.c_str())) return;
 
         int width = storage->GetInt(PlotStorageKey("PlotExportWidth"), fallbackWidth);

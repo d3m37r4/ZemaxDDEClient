@@ -107,79 +107,132 @@ namespace gui {
     void SurfaceProfileService::renderToolbar(app::services::AxisUnits& units, bool is3D,
                                                int* colormapIdx, bool* showWorst, float* worstColor,
                                                int* renderMode) {
+        // Capture the host window storage before opening any menu: popups
+        // (including the overflow menu) have their own ImGuiStorage.
+        ImGuiStorage* plotStorage = ImGuiUtils::PlotStorage();
         if (!ImGui::BeginMenuBar()) return;
 
-        if (ImGui::BeginMenu((std::string{ICON_FA_GEARS " "} + tr("Settings")).c_str())) {
-            ImGui::TextUnformatted(tr("X axis"));
-            ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-            displayUnitCombo("##UnitX", units.x);
+        enum class Item { Settings, Colormap, ResetZoom, CopyData, SaveImage };
+        const std::string settingsLabel = std::string{ICON_FA_GEARS " "} + tr("Settings");
+        const std::string colormapLabel = std::string{ICON_FA_PALETTE " "} + tr("Colormap");
+        const std::string resetLabel = ImGuiUtils::ResetZoomMenuLabel();
+        const std::string copyLabel = ImGuiUtils::CopyDataMenuLabel();
+        const std::string saveLabel = ImGuiUtils::SaveImageMenuLabel();
 
-            if (is3D) {
-                ImGui::TextUnformatted(tr("Y axis"));
-                ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-                displayUnitCombo("##UnitY", units.y);
-            }
+        struct Entry {
+            Item item;
+            const std::string* label;
+        };
+        std::vector<Entry> entries;
+        entries.push_back({Item::Settings, &settingsLabel});
+        if (is3D && colormapIdx) entries.push_back({Item::Colormap, &colormapLabel});
+        entries.push_back({Item::ResetZoom, &resetLabel});
+        entries.push_back({Item::CopyData, &copyLabel});
+        entries.push_back({Item::SaveImage, &saveLabel});
 
-            // "Sag" is a term and stays English (see plan.md).
-            const char* yLabel = is3D ? tr("Z axis") : tr("Sag axis");
-            ImGui::TextUnformatted(yLabel);
-            ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-            displayUnitCombo(is3D ? "##UnitZ" : "##UnitY", is3D ? units.z : units.y);
+        auto drawItem = [&](Item item) {
+            switch (item) {
+                case Item::Settings: {
+                    if (!ImGui::BeginMenu(settingsLabel.c_str())) break;
+                    ImGui::TextUnformatted(tr("X axis"));
+                    ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                    displayUnitCombo("##UnitX", units.x);
 
-            if (is3D && showWorst && worstColor) {
-                ImGui::Separator();
-                ImGui::Checkbox("##ShowWorst", showWorst);
-                ImGui::SameLine();
-                ImGui::TextUnformatted(tr("Show worst"));
-                ImGui::SameLine();
-                ImGui::ColorEdit3("##WorstColor", worstColor,
-                    ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
-                // The worst section only exists once it was computed.
-                ImGui::TextDisabled("%s", tr("Shown after \"Find MaxPV\" computes the worst section"));
-            }
-
-            if (is3D && renderMode) {
-                // How the 3D map draws its sections. The modes are compared
-                // side by side, so the choice lives in the window itself.
-                ImGui::Separator();
-                // Rebuilt every frame: tr() must see the current language.
-                const char* kRenderModes[] = {
-                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Profiles)),
-                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Wireframe)),
-                    tr(app::services::mapRenderModeName(app::services::MapRenderMode::Surface)),
-                };
-                ImGui::TextUnformatted(tr("Rendering"));
-                ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-                int mode = *renderMode;
-                if (ImGui::Combo("##RenderMode", &mode, kRenderModes, IM_ARRAYSIZE(kRenderModes))) {
-                    *renderMode = mode;
-                }
-                // What the selected mode shows, so the name alone is enough.
-                const char* hint = mode == 1
-                    ? tr("Rings and spokes of the sections")
-                    : (mode == 2 ? tr("One filled, triangulated surface")
-                                 : tr("Radial profiles, coloured by radius"));
-                ImGui::TextDisabled("%s", hint);
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (is3D && colormapIdx) {
-            const std::string colormapLabel = std::string{ICON_FA_PALETTE " "} + tr("Colormap");
-            if (ImGui::BeginMenu(colormapLabel.c_str())) {
-                for (int i = 0; i < IM_ARRAYSIZE(kColormapNames); ++i) {
-                    if (ImGui::MenuItem(kColormapNames[i], nullptr, *colormapIdx == i)) {
-                        *colormapIdx = i;
+                    if (is3D) {
+                        ImGui::TextUnformatted(tr("Y axis"));
+                        ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                        displayUnitCombo("##UnitY", units.y);
                     }
+
+                    // "Sag" is a term and stays English (see plan.md).
+                    const char* yLabel = is3D ? tr("Z axis") : tr("Sag axis");
+                    ImGui::TextUnformatted(yLabel);
+                    ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                    displayUnitCombo(is3D ? "##UnitZ" : "##UnitY", is3D ? units.z : units.y);
+
+                    if (is3D && showWorst && worstColor) {
+                        ImGui::Separator();
+                        ImGui::Checkbox("##ShowWorst", showWorst);
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(tr("Show worst"));
+                        ImGui::SameLine();
+                        ImGui::ColorEdit3("##WorstColor", worstColor,
+                            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+                        // The worst section only exists once it was computed.
+                        ImGui::TextDisabled("%s", tr("Shown after \"Find MaxPV\" computes the worst section"));
+                    }
+
+                    if (is3D && renderMode) {
+                        // How the 3D map draws its sections. The modes are compared
+                        // side by side, so the choice lives in the window itself.
+                        ImGui::Separator();
+                        // Rebuilt every frame: tr() must see the current language.
+                        const char* kRenderModes[] = {
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Profiles)),
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Wireframe)),
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Surface)),
+                        };
+                        ImGui::TextUnformatted(tr("Rendering"));
+                        ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                        int mode = *renderMode;
+                        if (ImGui::Combo("##RenderMode", &mode, kRenderModes, IM_ARRAYSIZE(kRenderModes))) {
+                            *renderMode = mode;
+                        }
+                        // What the selected mode shows, so the name alone is enough.
+                        const char* hint = mode == 1
+                            ? tr("Rings and spokes of the sections")
+                            : (mode == 2 ? tr("One filled, triangulated surface")
+                                         : tr("Radial profiles, coloured by radius"));
+                        ImGui::TextDisabled("%s", hint);
+                    }
+
+                    ImGui::EndMenu();
+                    break;
+                }
+                case Item::Colormap: {
+                    if (!ImGui::BeginMenu(colormapLabel.c_str())) break;
+                    for (int i = 0; i < IM_ARRAYSIZE(kColormapNames); ++i) {
+                        if (ImGui::MenuItem(kColormapNames[i], nullptr, *colormapIdx == i)) {
+                            *colormapIdx = i;
+                        }
+                    }
+                    ImGui::EndMenu();
+                    break;
+                }
+                case Item::ResetZoom:
+                    ImGuiUtils::ResetZoomMenuItem(plotStorage);
+                    break;
+                case Item::CopyData:
+                    ImGuiUtils::CopyDataMenuItem(plotStorage);
+                    break;
+                case Item::SaveImage:
+                    ImGuiUtils::SaveImageMenu(plotStorage);
+                    break;
+            }
+        };
+
+        std::vector<float> widths;
+        widths.reserve(entries.size());
+        for (const auto& entry : entries) {
+            widths.push_back(ImGui::CalcTextSize(entry.label->c_str()).x);
+        }
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float spacing = style.ItemSpacing.x * 2.0f;
+        const float overflowWidth = ImGui::CalcTextSize(ICON_FA_ELLIPSIS_VERTICAL).x;
+        const size_t visible = gui::visibleMenuBarItems(
+            widths, ImGui::GetContentRegionAvail().x, overflowWidth, spacing);
+        for (size_t i = 0; i < visible; ++i) {
+            drawItem(entries[i].item);
+        }
+        if (visible < entries.size()) {
+            const std::string overflowLabel = std::string{ICON_FA_ELLIPSIS_VERTICAL "##ToolbarOverflow"};
+            if (ImGui::BeginMenu(overflowLabel.c_str())) {
+                for (size_t i = visible; i < entries.size(); ++i) {
+                    drawItem(entries[i].item);
                 }
                 ImGui::EndMenu();
             }
         }
-
-        ImGuiUtils::ResetZoomMenuItem();
-        ImGuiUtils::CopyDataMenuItem();
-        ImGuiUtils::SaveImageMenu();
 
         ImGui::EndMenuBar();
     }
