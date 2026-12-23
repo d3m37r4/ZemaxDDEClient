@@ -293,6 +293,10 @@ namespace gui {
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
         if (ImPlot3D::BeginPlot("##Surface3D_Lines", size, ImPlot3DFlags_NoLegend)) {
+            // Export the whole plot frame (axes, legend and margins included),
+            // not only the inner 3D render rect.
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const int numAngles = getTotalAngles() * 2;
             // The worst section of the surface, projected over the plot.
             std::vector<ImVec2> overlay;
@@ -304,7 +308,7 @@ namespace gui {
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("Z ({})", unitZ).c_str());
-            ImGuiUtils::SetPlotFrameSize(ImPlot3D::GetPlotRectSize());
+            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestReset) {
                 resetViewSetup(-semiDiameter * scaleX, semiDiameter * scaleX,
                                -semiDiameter * scaleY, semiDiameter * scaleY,
@@ -313,7 +317,7 @@ namespace gui {
             if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
                 plot_export::requestSave(m_logger, "map", m_nominalSurfaceData,
                                          ImGui::GetWindowDrawList(),
-                                         ImPlot3D::GetPlotRectPos(), ImPlot3D::GetPlotRectSize(),
+                                         framePos, frameSize,
                                          ImGuiUtils::PlotExportResolution());
             }
             const int cmapIdx = std::clamp(m_windowState.selectedColormapSurface,
@@ -452,6 +456,10 @@ namespace gui {
         const int plotRequest = ImGuiUtils::ConsumePlotRequest();
 
         if (ImPlot3D::BeginPlot("##Deviation3D_Lines", size, ImPlot3DFlags_NoLegend)) {
+            // Export the whole plot frame (axes, legend and margins included),
+            // not only the inner 3D render rect.
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const int numAngles = getTotalAngles() * 2;
             // The worst section of the surface, projected over the plot.
             std::vector<ImVec2> overlay;
@@ -463,7 +471,7 @@ namespace gui {
             ImPlot3D::SetupAxes(std::format("X ({})", unitX).c_str(),
                                 std::format("Y ({})", unitY).c_str(),
                                 std::format("ΔSag ({})", unitZ).c_str());
-            ImGuiUtils::SetPlotFrameSize(ImPlot3D::GetPlotRectSize());
+            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestReset) {
                 resetViewSetup(-semiDiameter * scaleX, semiDiameter * scaleX,
                                -semiDiameter * scaleY, semiDiameter * scaleY,
@@ -472,7 +480,7 @@ namespace gui {
             if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
                 plot_export::requestSave(m_logger, "devmap", m_nominalSurfaceData,
                                          ImGui::GetWindowDrawList(),
-                                         ImPlot3D::GetPlotRectPos(), ImPlot3D::GetPlotRectSize(),
+                                         framePos, frameSize,
                                          ImGuiUtils::PlotExportResolution());
             }
             const int cmapIdx = std::clamp(m_windowState.selectedColormapDeviation,

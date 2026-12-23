@@ -215,6 +215,8 @@ namespace gui {
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
@@ -222,12 +224,13 @@ namespace gui {
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
             // Plots are requested with size (-1,-1) ("fill the area"), so the
-            // effective frame size is only known here. Save Image uses it as
-            // the 1x baseline for resolution and aspect lock.
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
+            // effective frame size is only known here. Save Image uses the
+            // whole plot frame (title, legend, axes included) as the 1x
+            // baseline for resolution and aspect lock.
+            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
                 plot_export::requestSave(m_logger, "sag", surface, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
+                                         framePos, frameSize,
                                          ImGuiUtils::PlotExportResolution());
             }
             ImPlot::PlotLine(tr("Surface"), x_scaled.data(), y_scaled.data(), x_scaled.size(),
@@ -271,16 +274,18 @@ namespace gui {
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
                               std::format("Sag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
+            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
                 plot_export::requestSave(m_logger, "compare", nominal, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
+                                         framePos, frameSize,
                                          ImGuiUtils::PlotExportResolution());
             }
             ImPlot::PlotLine(tr("Nominal"), x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
@@ -327,16 +332,18 @@ namespace gui {
         }
 
         if (ImPlot::BeginPlot(plotLabel, size)) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
                               std::format("ΔSag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
+            ImGuiUtils::SetPlotFrameSize(frameSize);
             if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
                 plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
+                                         framePos, frameSize,
                                          ImGuiUtils::PlotExportResolution());
             }
             ImPlot::PlotLine(tr("Deviation"), x_s.data(), y_s.data(), x_s.size(),

@@ -40,7 +40,8 @@ namespace gui::plot_export {
     bool chooseSavePath(Logger& logger, const std::string& defaultName, std::string& outPath);
 
     /// Full toolbar flow for one plot: asks for a path with the given export
-    /// resolution, then queues the capture of the plot rect.
+    /// resolution, then queues the capture of the whole plot frame (title,
+    /// legend and axes included).
     void requestSave(Logger& logger, const char* kind, const app::models::SurfaceData& surface,
                      ImDrawList* drawList, const ImVec2& plotPos, const ImVec2& plotSize,
                      const ImVec2& resolution);
