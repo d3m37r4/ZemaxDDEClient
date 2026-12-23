@@ -307,7 +307,7 @@ void GuiManager::render() {
                         &mapService->m_windowState.selectedColormapSurface,
                         &mapService->m_windowState.highlightWorstSurface,
                         mapService->m_windowState.worstColorSurface,
-                        &mapService->m_windowState.renderMode);
+                        &mapService->m_windowState.renderModeSurface);
                     mapService->renderSurfacePlotLines(ImVec2(-1, -1), units);
                 });
             } else {
@@ -326,7 +326,7 @@ void GuiManager::render() {
                         &mapService->m_windowState.selectedColormapDeviation,
                         &mapService->m_windowState.highlightWorstDeviation,
                         mapService->m_windowState.worstColorDeviation,
-                        &mapService->m_windowState.renderMode);
+                        &mapService->m_windowState.renderModeDeviation);
                     mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1), units);
                 });
             } else {

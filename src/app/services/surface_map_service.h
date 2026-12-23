@@ -51,8 +51,10 @@ namespace app::services {
 
         int selectedColormapSurface = 0;
         int selectedColormapDeviation = 0;
-        /// Which way the 3D map draws its sections (MapRenderMode values).
-        int renderMode = 0;
+        /// Which way each 3D map draws its sections (MapRenderMode values).
+        /// Per window: changing one map's rendering must not switch the other.
+        int renderModeSurface = 0;
+        int renderModeDeviation = 0;
 
         bool highlightWorstSurface = true;
         bool highlightWorstDeviation = true;

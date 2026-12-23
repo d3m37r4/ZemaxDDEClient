@@ -320,9 +320,9 @@ namespace gui {
                                            0, static_cast<int>(std::size(kColormapNames)) - 1);
             ImPlot3D::PushColormap(kColormapNames[cmapIdx]);
 
-            const bool wireframe = m_windowState.renderMode ==
+            const bool wireframe = m_windowState.renderModeSurface ==
                 static_cast<int>(app::services::MapRenderMode::Wireframe);
-            const bool surface = m_windowState.renderMode ==
+            const bool surface = m_windowState.renderModeSurface ==
                 static_cast<int>(app::services::MapRenderMode::Surface);
 
             // A precise map (thousands of sections) submits hundreds of
@@ -479,9 +479,9 @@ namespace gui {
                                            0, static_cast<int>(std::size(kColormapNames)) - 1);
             ImPlot3D::PushColormap(kColormapNames[cmapIdx]);
 
-            const bool wireframe = m_windowState.renderMode ==
+            const bool wireframe = m_windowState.renderModeDeviation ==
                 static_cast<int>(app::services::MapRenderMode::Wireframe);
-            const bool surface = m_windowState.renderMode ==
+            const bool surface = m_windowState.renderModeDeviation ==
                 static_cast<int>(app::services::MapRenderMode::Surface);
 
             // Same thinning as the surface plot: the wireframe submits two
