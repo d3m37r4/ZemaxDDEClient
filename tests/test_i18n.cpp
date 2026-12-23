@@ -553,6 +553,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Map RMS (relative to nominal, area-weighted): {}",
         "Map RMS (relative to mean deviation, area-weighted): {}",
         "Result units",
+        "Decimals",
         "Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm).",
         "RMS is the root-mean-square of the deviations d = sag - sag_nominal.\n"
         "Relative to nominal: RMS = sqrt(Σ w·d² / Σ w) — includes the constant offset (piston).\n"

@@ -22,13 +22,10 @@ using i18n::trFormatPlural;
 
 namespace gui {
     namespace {
-        std::string formatResultLength(double valueMm, app::services::DisplayUnit unit) {
+        std::string formatResultLength(double valueMm, app::services::DisplayUnit unit, int decimals) {
             const double scale = unitScaleFactor(unit);
             const char* unitName = displayUnitName(unit);
-            if (unit == app::services::DisplayUnit::Micrometers) {
-                return std::format("{:.3f} {}", valueMm * scale, unitName);
-            }
-            return std::format("{:.6f} {}", valueMm * scale, unitName);
+            return std::format("{:.{}f} {}", valueMm * scale, decimals, unitName);
         }
 
         constexpr const char* kRmsHelpText =
@@ -384,6 +381,16 @@ namespace gui {
                 state.resultUnits = static_cast<app::services::DisplayUnit>(unitIndex);
             }
             ImGui::SameLine();
+            ImGui::TextUnformatted(tr("Decimals"));
+            ImGui::SameLine();
+            const char* decimalNames[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+            int decimals = std::clamp(state.resultDecimals, 0, 9);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
+            if (ImGui::Combo("##ResultDecimals", &decimals, decimalNames,
+                             IM_ARRAYSIZE(decimalNames))) {
+                state.resultDecimals = decimals;
+            }
+            ImGui::SameLine();
             ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm)."));
 
             auto& maxPV = m_irregularityMapService->getMaxPVResult();
@@ -401,12 +408,12 @@ namespace gui {
                 ImGui::Spacing();
                 ImGui::TextUnformatted(tr("Maximum P-V section:"));
                 ImGui::Text(trFormat("  Angle: {:.2f}°", maxPV->angle).c_str());
-                ImGui::Text(trFormat("  Peak (P):  {}", formatResultLength(maxPV->peak, state.resultUnits)).c_str());
-                ImGui::Text(trFormat("  Valley (V): {}", formatResultLength(maxPV->valley, state.resultUnits)).c_str());
+                ImGui::Text(trFormat("  Peak (P):  {}", formatResultLength(maxPV->peak, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("  Valley (V): {}", formatResultLength(maxPV->valley, state.resultUnits, decimals)).c_str());
                 // "P-V" is a term and stays as-is, so this line has no key.
-                ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits)).c_str());
-                ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits)).c_str());
-                ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits)).c_str());
+                ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits, decimals)).c_str());
 
                 const std::string worstLabel =
                     std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
@@ -454,9 +461,9 @@ namespace gui {
 
             if (mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid()) {
                 ImGui::Text(trFormat("Map RMS (relative to nominal, area-weighted): {}",
-                    formatResultLength(mapRms->rmsNominal, state.resultUnits)).c_str());
+                    formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals)).c_str());
                 ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
-                    formatResultLength(mapRms->rmsMean, state.resultUnits)).c_str());
+                    formatResultLength(mapRms->rmsMean, state.resultUnits, decimals)).c_str());
             }
 
             ImGui::Spacing();

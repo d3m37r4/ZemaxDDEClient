@@ -74,8 +74,10 @@ namespace app::services {
         AxisUnits surfaceUnits;
         AxisUnits deviationUnits;
 
-        /// Units used for the P/V/P-V/RMS values in the Analysis panel.
+        /// Units and decimal places used for the P/V/P-V/RMS values in the
+        /// Analysis panel.
         DisplayUnit resultUnits = DisplayUnit::Millimeters;
+        int resultDecimals = 6;
     };
 
     using app::models::MaxPVResult;
