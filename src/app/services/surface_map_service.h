@@ -73,6 +73,9 @@ namespace app::services {
         // must not rescale another one.
         AxisUnits surfaceUnits;
         AxisUnits deviationUnits;
+
+        /// Units used for the P/V/P-V/RMS values in the Analysis panel.
+        DisplayUnit resultUnits = DisplayUnit::Millimeters;
     };
 
     using app::models::MaxPVResult;
@@ -111,6 +114,7 @@ namespace app::services {
             bool hasData() const { return !m_profiles.empty() && m_totalAngles > 0 && static_cast<int>(m_profiles.size()) >= m_totalAngles; }
             const std::vector<app::models::SurfaceData>& getProfiles() const { return m_profiles; }
             const std::optional<MaxPVResult>& getMaxPVResult() const { return m_maxPVResult; }
+            const std::optional<app::compute::MapRmsResult>& getMapRms() const { return m_mapRms; }
 
             /// Cached data extents (unscaled sag units). The 3D renderers used to
             /// walk every point of every section each frame, which stalled the UI
@@ -137,6 +141,9 @@ namespace app::services {
             }
             std::optional<MaxPVResult> findMaxPVSection() const;
             bool calculateDeviations();
+            /// Computes the area-weighted RMS of the whole map (both relative
+            /// to nominal and relative to the mean deviation).
+            bool calculateMapRms();
 
             bool m_showTolerancedSurfaceMap{false};
             bool m_showDeviationSurfaceMap{false};
@@ -178,6 +185,7 @@ namespace app::services {
 
             std::vector<app::models::SurfaceData> m_profiles;
             std::optional<MaxPVResult> m_maxPVResult;
+            std::optional<app::compute::MapRmsResult> m_mapRms;
             DataRanges m_ranges;
             /// Cached triangulated surfaces, rebuilt with the ranges: the plain
             /// sag and the deviation against the nominal surface.

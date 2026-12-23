@@ -11,13 +11,16 @@
 namespace app::compute {
 namespace {
 
-app::models::SurfaceData makeProfile(double angle, std::vector<double> sags) {
+app::models::SurfaceData makeProfile(double angle, std::vector<double> sags,
+                                     std::vector<double> xs = {}) {
     app::models::SurfaceData sd;
     sd.id = 0;
     sd.angle = angle;
-    for (double s : sags) {
+    const double center = (static_cast<double>(sags.size()) - 1.0) / 2.0;
+    for (size_t i = 0; i < sags.size(); ++i) {
         app::models::SagData pt;
-        pt.sag = s;
+        pt.x = (!xs.empty() && i < xs.size()) ? xs[i] : static_cast<double>(i) - center;
+        pt.sag = sags[i];
         sd.sagDataPoints.push_back(pt);
     }
     return sd;
@@ -97,6 +100,88 @@ TEST(SurfaceMapTest, AllSectionsNonFiniteReturnsNullopt) {
     app::models::SurfaceData badB = makeProfile(2.0, {0.0, std::numeric_limits<double>::quiet_NaN(), 0.0});
 
     EXPECT_FALSE(map.findMaxPVSection({badA, badB}, nominal).has_value());
+}
+
+TEST(SurfaceMapRms, WorstSectionReportsBothRmsModes) {
+    SurfaceMap map;
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0});
+    // Deltas {+1, -1, +1}: PV = 2, mean = 1/3, RMS(nominal) = 1,
+    // RMS(mean) = sqrt(1 - 1/9).
+    auto profile = makeProfile(0.0, {1.0, -1.0, 1.0});
+
+    auto best = map.findMaxPVSection({profile}, nominal);
+    ASSERT_TRUE(best.has_value());
+    EXPECT_DOUBLE_EQ(best->pv, 2.0);
+    EXPECT_NEAR(best->rmsNominal, 1.0, 1e-12);
+    EXPECT_NEAR(best->rmsMean, std::sqrt(8.0 / 9.0), 1e-12);
+    EXPECT_NEAR(best->rmsNominal * best->rmsNominal,
+                best->rmsMean * best->rmsMean + (1.0 / 3.0) * (1.0 / 3.0), 1e-12);
+}
+
+TEST(SurfaceMapRms, ConstantOffsetIsPistonOnly) {
+    SurfaceMap map;
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0});
+    auto profile = makeProfile(0.0, {2.0, 2.0, 2.0});
+
+    auto best = map.findMaxPVSection({profile}, nominal);
+    ASSERT_TRUE(best.has_value());
+    EXPECT_DOUBLE_EQ(best->pv, 0.0);
+    EXPECT_DOUBLE_EQ(best->rmsNominal, 2.0);
+    EXPECT_DOUBLE_EQ(best->rmsMean, 0.0);
+}
+
+TEST(MapRms, EmptyOrInvalidReturnsNullopt) {
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0});
+    EXPECT_FALSE(computeMapRms({}, nominal).has_value());
+    auto profile = makeProfile(0.0, {0.0, 0.0, 0.0});
+    app::models::SurfaceData invalid;
+    EXPECT_FALSE(computeMapRms({profile}, invalid).has_value());
+}
+
+TEST(MapRms, CenterOnlySamplesHaveNoArea) {
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0}, {0.0});
+    auto profile = makeProfile(0.0, {1.0}, {0.0});
+    EXPECT_FALSE(computeMapRms({profile}, nominal).has_value());
+}
+
+TEST(MapRms, WeightsSamplesByRadius) {
+    // One section, nominal 0: deltas {1, 0, 0} at x = {-2, 1, 1}, radii {2, 1, 1}.
+    // Weighted mean = 2/4 = 0.5; RMS(nominal) = sqrt(2/4) = sqrt(0.5);
+    // centered variance = 0.5 - 0.25 = 0.25 -> RMS(mean) = 0.5.
+    // An unweighted RMS would be sqrt(1/3) instead of sqrt(0.5).
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0}, {-2.0, 1.0, 1.0});
+    auto profile = makeProfile(0.0, {1.0, 0.0, 0.0}, {-2.0, 1.0, 1.0});
+
+    auto result = computeMapRms({profile}, nominal);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->pointCount, 3u);
+    EXPECT_NEAR(result->mean, 0.5, 1e-12);
+    EXPECT_NEAR(result->rmsNominal, std::sqrt(0.5), 1e-12);
+    EXPECT_NEAR(result->rmsMean, 0.5, 1e-12);
+}
+
+TEST(MapRms, AveragesAllSectionsAndSkipsNonFinite) {
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0}, {-1.0, 1.0});
+    auto first = makeProfile(0.0, {1.0, 1.0}, {-1.0, 1.0});
+    auto second = makeProfile(90.0, {std::numeric_limits<double>::quiet_NaN(), 1.0}, {-1.0, 1.0});
+
+    auto result = computeMapRms({first, second}, nominal);
+    ASSERT_TRUE(result.has_value());
+    // Only three finite weighted samples remain, all delta = 1 and radius = 1.
+    EXPECT_EQ(result->pointCount, 3u);
+    EXPECT_DOUBLE_EQ(result->mean, 1.0);
+    EXPECT_DOUBLE_EQ(result->rmsNominal, 1.0);
+    EXPECT_DOUBLE_EQ(result->rmsMean, 0.0);
+}
+
+TEST(MapRms, RawSquaredEqualsCenteredSquaredPlusMeanSquared) {
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0}, {-1.0, 0.0, 1.0});
+    auto profile = makeProfile(0.0, {1.0, 2.0, 0.0}, {-1.0, 0.0, 1.0});
+
+    auto result = computeMapRms({profile}, nominal);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_NEAR(result->rmsNominal * result->rmsNominal,
+                result->rmsMean * result->rmsMean + result->mean * result->mean, 1e-12);
 }
 
 TEST(MapPlan, KeepsCoarseStepAndCountsRequests) {

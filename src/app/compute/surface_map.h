@@ -94,6 +94,23 @@ namespace app::compute {
                           const app::models::SurfaceData* nominal,
                           int maxVertices);
 
+    /// RMS of the whole map's deviations from nominal: relative to nominal
+    /// (includes piston) and relative to the mean deviation (piston removed).
+    /// Both are area-weighted by the radial coordinate (w = r).
+    struct MapRmsResult {
+        double rmsNominal = 0.0;
+        double rmsMean = 0.0;
+        double mean = 0.0;
+        size_t pointCount = 0;
+    };
+
+    /// Area-weighted RMS over all sections and points (w_i = hypot(x_i, y_i)).
+    /// Non-finite deviations and zero-radius (centre) samples are skipped;
+    /// returns nullopt when no weighted samples remain.
+    std::optional<MapRmsResult> computeMapRms(
+        const std::vector<app::models::SurfaceData>& profiles,
+        const app::models::SurfaceData& nominalSurfaceData);
+
     class SurfaceMap {
         public:
             std::optional<app::models::MaxPVResult> findMaxPVSection(

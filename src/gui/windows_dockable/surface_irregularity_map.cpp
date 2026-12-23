@@ -21,6 +21,26 @@ using i18n::trFormat;
 using i18n::trFormatPlural;
 
 namespace gui {
+    namespace {
+        std::string formatResultLength(double valueMm, app::services::DisplayUnit unit) {
+            const double scale = unitScaleFactor(unit);
+            const char* unitName = displayUnitName(unit);
+            if (unit == app::services::DisplayUnit::Micrometers) {
+                return std::format("{:.3f} {}", valueMm * scale, unitName);
+            }
+            return std::format("{:.6f} {}", valueMm * scale, unitName);
+        }
+
+        constexpr const char* kRmsHelpText =
+            "RMS is the root-mean-square of the deviations d = sag - sag_nominal.\n"
+            "Relative to nominal: RMS = sqrt(Σ w·d² / Σ w) — includes the constant offset (piston).\n"
+            "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
+            "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
+            "are not removed (analog of TEZI / RMS irregularity).\n"
+            "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map RMS "
+            "is averaged over the aperture area (the centre has zero weight).";
+    }
+
     void GuiManager::renderSurfaceIrregularityMap() {
         auto& state = m_irregularityMapService->m_windowState;
         const auto& sem = m_graphics.getThemeManager().semantic();
@@ -355,6 +375,17 @@ namespace gui {
                 "{} sections available for analysis (step {:.1f}°, sampling {})",
                 profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
 
+            ImGui::TextUnformatted(tr("Result units"));
+            ImGui::SameLine();
+            int unitIndex = static_cast<int>(state.resultUnits);
+            const char* unitNames[] = { "mm", "μm" };
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+            if (ImGui::Combo("##ResultUnits", &unitIndex, unitNames, IM_ARRAYSIZE(unitNames))) {
+                state.resultUnits = static_cast<app::services::DisplayUnit>(unitIndex);
+            }
+            ImGui::SameLine();
+            ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm)."));
+
             auto& maxPV = m_irregularityMapService->getMaxPVResult();
             bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid() && !maxPV.has_value();
 
@@ -370,10 +401,12 @@ namespace gui {
                 ImGui::Spacing();
                 ImGui::TextUnformatted(tr("Maximum P-V section:"));
                 ImGui::Text(trFormat("  Angle: {:.2f}°", maxPV->angle).c_str());
-                ImGui::Text(trFormat("  Peak (P):  {:.6f} mm", maxPV->peak).c_str());
-                ImGui::Text(trFormat("  Valley (V): {:.6f} mm", maxPV->valley).c_str());
+                ImGui::Text(trFormat("  Peak (P):  {}", formatResultLength(maxPV->peak, state.resultUnits)).c_str());
+                ImGui::Text(trFormat("  Valley (V): {}", formatResultLength(maxPV->valley, state.resultUnits)).c_str());
                 // "P-V" is a term and stays as-is, so this line has no key.
-                ImGui::Text(std::format("  P-V:       {:.6f} mm", maxPV->pv).c_str());
+                ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits)).c_str());
+                ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits)).c_str());
+                ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits)).c_str());
 
                 const std::string worstLabel =
                     std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
@@ -402,6 +435,28 @@ namespace gui {
                     }
                     m_irregularityMapService->m_showWorstSectionDeviation = true;
                 }
+            }
+
+            ImGui::Spacing();
+
+            const auto& mapRms = m_irregularityMapService->getMapRms();
+            const bool canCalcRms = m_irregularityMapService->m_nominalSurfaceData.isValid()
+                                    && !mapRms.has_value();
+            ImGui::BeginDisabled(!canCalcRms);
+            const std::string findRmsLabel =
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find RMS");
+            if (ImGui::Button(findRmsLabel.c_str())) {
+                m_irregularityMapService->calculateMapRms();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGuiUtils::HelpMarker(tr(kRmsHelpText));
+
+            if (mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid()) {
+                ImGui::Text(trFormat("Map RMS (relative to nominal, area-weighted): {}",
+                    formatResultLength(mapRms->rmsNominal, state.resultUnits)).c_str());
+                ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
+                    formatResultLength(mapRms->rmsMean, state.resultUnits)).c_str());
             }
 
             ImGui::Spacing();

@@ -64,12 +64,15 @@ namespace app::compute {
             // section contributes a garbage P-V and must be skipped entirely.
             bool sectionFinite = true;
             double P = -1e30, V = 1e30;
+            double sum = 0.0, sumSq = 0.0;
             for (size_t i = 0; i < numPoints; ++i) {
                 double delta = profile.sagDataPoints[i].sag - nominalSurfaceData.sagDataPoints[i].sag;
                 if (!std::isfinite(delta)) {
                     sectionFinite = false;
                     break;
                 }
+                sum += delta;
+                sumSq += delta * delta;
                 if (delta > P) P = delta;
                 if (delta < V) V = delta;
             }
@@ -79,12 +82,61 @@ namespace app::compute {
             if (!std::isfinite(pv)) continue;
 
             if (!best.has_value() || pv > best->pv) {
+                const double count = static_cast<double>(numPoints);
+                const double meanSquare = sumSq / count;
+                const double mean = sum / count;
+                const double variance = std::max(0.0, meanSquare - mean * mean);
                 best = app::models::MaxPVResult{profile.angle, P, V, pv,
-                                               static_cast<int>(index)};
+                                               static_cast<int>(index),
+                                               std::sqrt(std::max(0.0, meanSquare)),
+                                               std::sqrt(variance)};
             }
         }
 
         return best;
+    }
+
+    std::optional<MapRmsResult> computeMapRms(
+        const std::vector<app::models::SurfaceData>& profiles,
+        const app::models::SurfaceData& nominalSurfaceData)
+    {
+        if (profiles.empty() || !nominalSurfaceData.isValid()
+            || nominalSurfaceData.sagDataPoints.empty()) {
+            return std::nullopt;
+        }
+        const size_t numPoints = nominalSurfaceData.sagDataPoints.size();
+
+        double sumW = 0.0;
+        double sumWD = 0.0;
+        double sumWD2 = 0.0;
+        size_t count = 0;
+        for (const auto& profile : profiles) {
+            if (profile.sagDataPoints.size() != numPoints) continue;
+            for (size_t i = 0; i < numPoints; ++i) {
+                const double delta = profile.sagDataPoints[i].sag
+                                   - nominalSurfaceData.sagDataPoints[i].sag;
+                if (!std::isfinite(delta)) continue;
+                // Polar grid: the area represented by a sample scales with its
+                // radius; the centre (r = 0) carries zero area.
+                const double weight = std::hypot(profile.sagDataPoints[i].x,
+                                                 profile.sagDataPoints[i].y);
+                if (!std::isfinite(weight) || weight <= 0.0) continue;
+                sumW += weight;
+                sumWD += weight * delta;
+                sumWD2 += weight * delta * delta;
+                ++count;
+            }
+        }
+        if (count == 0 || sumW <= 0.0) return std::nullopt;
+
+        const double mean = sumWD / sumW;
+        const double meanSquare = sumWD2 / sumW;
+        MapRmsResult result;
+        result.rmsNominal = std::sqrt(std::max(0.0, meanSquare));
+        result.rmsMean = std::sqrt(std::max(0.0, meanSquare - mean * mean));
+        result.mean = mean;
+        result.pointCount = count;
+        return result;
     }
 
     float maxSemiDiameter(const std::vector<app::models::SurfaceData>& profiles) {

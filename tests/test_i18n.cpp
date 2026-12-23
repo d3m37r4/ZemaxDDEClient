@@ -543,10 +543,24 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Analysis",
         "{} sections available for analysis (step {:.1f}°, sampling {})",
         "Find MaxPV",
+        "Find RMS",
         "Maximum P-V section:",
         "  Angle: {:.2f}°",
-        "  Peak (P):  {:.6f} mm",
-        "  Valley (V): {:.6f} mm",
+        "  Peak (P):  {}",
+        "  Valley (V): {}",
+        "  RMS (relative to nominal): {}",
+        "  RMS (relative to mean deviation): {}",
+        "Map RMS (relative to nominal, area-weighted): {}",
+        "Map RMS (relative to mean deviation, area-weighted): {}",
+        "Result units",
+        "Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm).",
+        "RMS is the root-mean-square of the deviations d = sag - sag_nominal.\n"
+        "Relative to nominal: RMS = sqrt(Σ w·d² / Σ w) — includes the constant offset (piston).\n"
+        "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
+        "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
+        "are not removed (analog of TEZI / RMS irregularity).\n"
+        "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map RMS "
+        "is averaged over the aperture area (the centre has zero weight).",
         "Show worst profile",
         "Show 3D deviation map",
         "Clear all",

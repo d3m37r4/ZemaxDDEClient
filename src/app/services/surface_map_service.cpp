@@ -49,6 +49,7 @@ namespace app::services {
             m_currentAngleIndex = 0;
             m_profiles.clear();
             m_maxPVResult.reset();
+            m_mapRms.reset();
             m_mapCalcSlot = -1;
         }
         recomputeRanges();
@@ -240,6 +241,7 @@ namespace app::services {
 
         m_profiles.clear();
         m_maxPVResult.reset();
+        m_mapRms.reset();
         m_targetSurface = surface;
         m_targetSampling = plan.sampling;
         m_angleStepDeg = plan.stepDeg;
@@ -397,6 +399,7 @@ namespace app::services {
     void SurfaceMapService::clearData() {
         m_profiles.clear();
         m_maxPVResult.reset();
+        m_mapRms.reset();
         m_currentAngleIndex = 0;
         m_mapTaskId = 0;
         recomputeRanges();
@@ -410,10 +413,23 @@ namespace app::services {
         if (!hasData() || !m_nominalSurfaceData.isValid()) return false;
         m_maxPVResult = findMaxPVSection();
         if (m_maxPVResult) {
-            m_logger.addLog(std::format("[IrregularityMapService] Max P-V section: {:.2f}°, P={:.6f}, V={:.6f}, PV={:.6f}",
-                m_maxPVResult->angle, m_maxPVResult->peak, m_maxPVResult->valley, m_maxPVResult->pv));
+            m_logger.addLog(std::format("[IrregularityMapService] Max P-V section: {:.2f}°, P={:.6f}, V={:.6f}, PV={:.6f}, RMS(nominal)={:.6f}, RMS(mean)={:.6f}",
+                m_maxPVResult->angle, m_maxPVResult->peak, m_maxPVResult->valley, m_maxPVResult->pv,
+                m_maxPVResult->rmsNominal, m_maxPVResult->rmsMean));
         }
         return m_maxPVResult.has_value();
+    }
+
+    bool SurfaceMapService::calculateMapRms() {
+        if (!hasData() || !m_nominalSurfaceData.isValid()) return false;
+        m_mapRms = app::compute::computeMapRms(m_profiles, m_nominalSurfaceData);
+        if (m_mapRms) {
+            m_logger.addLog(std::format("[IrregularityMapService] Map RMS (area-weighted): nominal={:.6f}, mean={:.6f}, meanDeviation={:.6f}, points={}",
+                m_mapRms->rmsNominal, m_mapRms->rmsMean, m_mapRms->mean, m_mapRms->pointCount));
+        } else {
+            m_logger.addLog("[IrregularityMapService] Map RMS: no valid samples");
+        }
+        return m_mapRms.has_value();
     }
 
     void SurfaceMapService::recomputeRanges() {
