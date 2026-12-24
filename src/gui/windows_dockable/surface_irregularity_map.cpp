@@ -244,6 +244,13 @@ namespace gui {
                 ImGuiUtils::PropertyGridRow(tr("Sampling"), std::to_string(state.tolerancedSampling).c_str());
                 ImGuiUtils::PropertyGridRow(tr("Angle step"), std::format("{}°", state.tolerancedAngleStep).c_str());
                 ImGuiUtils::PropertyGridRow(tr("Sections"), std::to_string(plan.sections).c_str());
+                const auto& profiles = m_irregularityMapService->getProfiles();
+                const double semiDiameter = profiles.front().semiDiameter;
+                const int units = profiles.front().units;
+                ImGuiUtils::PropertyGridRow(tr("Semi-diameter"),
+                    std::format("{:.3f} {}", semiDiameter, getUnitString(units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Diameter"),
+                    std::format("{:.3f} {}", 2.0 * semiDiameter, getUnitString(units)).c_str());
                 ImGuiUtils::EndPropertyGrid();
                 ImGuiUtils::SpacingY(0.25f);
 
