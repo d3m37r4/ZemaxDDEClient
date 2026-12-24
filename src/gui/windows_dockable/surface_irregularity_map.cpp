@@ -38,13 +38,19 @@ namespace gui {
             "are averaged over the aperture area (the centre has zero weight).";
 
         constexpr const char* kRaHelpText =
-            "Ra / Sa is the mean absolute deviation (arithmetic mean of |d|).\n"
-            "Relative to nominal: Ra/Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
+            "Ra is the mean absolute deviation of the section profile (mean of |d| over the section points).\n"
+            "Relative to nominal: Ra = Σ|d| / N — includes the constant offset (piston).\n"
+            "Relative to mean deviation: the mean deviation (Σd / N) is subtracted: "
+            "Ra = Σ|d - mean| / N — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
+            "Analog of ISO 4287 Ra for a profile.";
+
+        constexpr const char* kSaHelpText =
+            "Sa is the mean absolute deviation of the surface (area-weighted mean of |d|).\n"
+            "Relative to nominal: Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
             "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted: "
             "Σ w·|d - mean| / Σ w — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
-            "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
-            "are averaged over the aperture area (the centre has zero weight).\n"
-            "Analog of ISO 4287 Ra for a profile and ISO 25178 Sa for a surface.";
+            "Weights: w = r = sqrt(x² + y²), so values are averaged over the aperture area (the centre has zero weight).\n"
+            "Analog of ISO 25178 Sa for a surface.";
     }
 
     void GuiManager::renderSurfaceIrregularityMap() {
@@ -488,7 +494,7 @@ namespace gui {
             ImGui::Text(trFormat("Surface Sa (relative to nominal, area-weighted): {}",
                 formatResultLength(mapRms->maeNominal, state.resultUnits, decimals)).c_str());
             ImGui::SameLine();
-            ImGuiUtils::HelpMarker(tr(kRaHelpText));
+            ImGuiUtils::HelpMarker(tr(kSaHelpText));
             ImGui::Text(trFormat("Surface Sa (relative to mean deviation, area-weighted): {}",
                 formatResultLength(mapRms->maeMean, state.resultUnits, decimals)).c_str());
         }

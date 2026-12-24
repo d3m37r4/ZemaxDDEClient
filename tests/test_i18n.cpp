@@ -567,13 +567,17 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "are not removed (analog of TEZI / RMS irregularity).\n"
         "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
         "are averaged over the aperture area (the centre has zero weight).",
-        "Ra / Sa is the mean absolute deviation (arithmetic mean of |d|).\n"
-        "Relative to nominal: Ra/Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
+        "Ra is the mean absolute deviation of the section profile (mean of |d| over the section points).\n"
+        "Relative to nominal: Ra = Σ|d| / N — includes the constant offset (piston).\n"
+        "Relative to mean deviation: the mean deviation (Σd / N) is subtracted: "
+        "Ra = Σ|d - mean| / N — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
+        "Analog of ISO 4287 Ra for a profile.",
+        "Sa is the mean absolute deviation of the surface (area-weighted mean of |d|).\n"
+        "Relative to nominal: Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
         "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted: "
         "Σ w·|d - mean| / Σ w — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
-        "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
-        "are averaged over the aperture area (the centre has zero weight).\n"
-        "Analog of ISO 4287 Ra for a profile and ISO 25178 Sa for a surface.",
+        "Weights: w = r = sqrt(x² + y²), so values are averaged over the aperture area (the centre has zero weight).\n"
+        "Analog of ISO 25178 Sa for a surface.",
         "Show worst profile",
         "Show 3D deviation map",
         "Clear all",
