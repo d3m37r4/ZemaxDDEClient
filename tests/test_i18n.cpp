@@ -549,26 +549,31 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "  Angle: {:.2f}°",
         "  Peak (P):  {}",
         "  Valley (V): {}",
-        "  RMS (relative to nominal): {}",
-        "  RMS (relative to mean deviation): {}",
-        "  Mean absolute deviation (relative to nominal): {}",
-        "  Mean absolute deviation (relative to mean deviation): {}",
-        "Map RMS (relative to nominal, area-weighted): {}",
-        "Map RMS (relative to mean deviation, area-weighted): {}",
-        "Map mean absolute deviation (relative to nominal, area-weighted): {}",
-        "Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
+        "  Section RMS (relative to nominal): {}",
+        "  Section RMS (relative to mean deviation): {}",
+        "  Ra (relative to nominal): {}",
+        "  Ra (relative to mean deviation): {}",
+        "Surface RMS (relative to nominal, area-weighted): {}",
+        "Surface RMS (relative to mean deviation, area-weighted): {}",
+        "Surface Sa (relative to nominal, area-weighted): {}",
+        "Surface Sa (relative to mean deviation, area-weighted): {}",
         "Result units",
         "Decimals",
-        "Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm).",
+        "Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm).",
         "RMS is the root-mean-square of the deviations d = sag - sag_nominal.\n"
         "Relative to nominal: RMS = sqrt(Σ w·d² / Σ w) — includes the constant offset (piston).\n"
         "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
         "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
         "are not removed (analog of TEZI / RMS irregularity).\n"
-        "Mean absolute deviation (Ra/Sa-like) uses |d| instead of d²: Σ w·|d| / Σ w or "
-        "Σ w·|d - mean| / Σ w.\n"
-        "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map values "
+        "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
         "are averaged over the aperture area (the centre has zero weight).",
+        "Ra / Sa is the mean absolute deviation (arithmetic mean of |d|).\n"
+        "Relative to nominal: Ra/Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
+        "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted: "
+        "Σ w·|d - mean| / Σ w — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
+        "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
+        "are averaged over the aperture area (the centre has zero weight).\n"
+        "Analog of ISO 4287 Ra for a profile and ISO 25178 Sa for a surface.",
         "Show worst profile",
         "Show 3D deviation map",
         "Clear all",

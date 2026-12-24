@@ -34,10 +34,17 @@ namespace gui {
             "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
             "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
             "are not removed (analog of TEZI / RMS irregularity).\n"
-            "Mean absolute deviation (Ra/Sa-like) uses |d| instead of d²: Σ w·|d| / Σ w or "
-            "Σ w·|d - mean| / Σ w.\n"
-            "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map values "
+            "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
             "are averaged over the aperture area (the centre has zero weight).";
+
+        constexpr const char* kRaHelpText =
+            "Ra / Sa is the mean absolute deviation (arithmetic mean of |d|).\n"
+            "Relative to nominal: Ra/Sa = Σ w·|d| / Σ w — includes the constant offset (piston).\n"
+            "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted: "
+            "Σ w·|d - mean| / Σ w — removes only piston; tilt, defocus and best-fit sphere are not removed.\n"
+            "Weights: w = 1 for the section profile; w = r = sqrt(x² + y²) for the surface map, so the surface values "
+            "are averaged over the aperture area (the centre has zero weight).\n"
+            "Analog of ISO 4287 Ra for a profile and ISO 25178 Sa for a surface.";
     }
 
     void GuiManager::renderSurfaceIrregularityMap() {
@@ -400,7 +407,7 @@ namespace gui {
             state.resultDecimals = decimals;
         }
         ImGui::SameLine();
-        ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm)."));
+        ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm)."));
 
         const bool hasPv = maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
         const bool hasMapRms = mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
@@ -423,10 +430,12 @@ namespace gui {
             ImGui::Text(trFormat("  Valley (V): {}", formatResultLength(maxPV->valley, state.resultUnits, decimals)).c_str());
             // "P-V" is a term and stays as-is, so this line has no key.
             ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("  Mean absolute deviation (relative to nominal): {}", formatResultLength(maxPV->maeNominal, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("  Mean absolute deviation (relative to mean deviation): {}", formatResultLength(maxPV->maeMean, state.resultUnits, decimals)).c_str());
+            ImGui::Text(trFormat("  Section RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals)).c_str());
+            ImGui::Text(trFormat("  Section RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits, decimals)).c_str());
+            ImGui::Text(trFormat("  Ra (relative to nominal): {}", formatResultLength(maxPV->maeNominal, state.resultUnits, decimals)).c_str());
+            ImGui::SameLine();
+            ImGuiUtils::HelpMarker(tr(kRaHelpText));
+            ImGui::Text(trFormat("  Ra (relative to mean deviation): {}", formatResultLength(maxPV->maeMean, state.resultUnits, decimals)).c_str());
 
             const std::string worstLabel =
                 std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
@@ -472,13 +481,15 @@ namespace gui {
         ImGuiUtils::HelpMarker(tr(kRmsHelpText));
 
         if (hasMapRms) {
-            ImGui::Text(trFormat("Map RMS (relative to nominal, area-weighted): {}",
+            ImGui::Text(trFormat("Surface RMS (relative to nominal, area-weighted): {}",
                 formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
+            ImGui::Text(trFormat("Surface RMS (relative to mean deviation, area-weighted): {}",
                 formatResultLength(mapRms->rmsMean, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("Map mean absolute deviation (relative to nominal, area-weighted): {}",
+            ImGui::Text(trFormat("Surface Sa (relative to nominal, area-weighted): {}",
                 formatResultLength(mapRms->maeNominal, state.resultUnits, decimals)).c_str());
-            ImGui::Text(trFormat("Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
+            ImGui::SameLine();
+            ImGuiUtils::HelpMarker(tr(kRaHelpText));
+            ImGui::Text(trFormat("Surface Sa (relative to mean deviation, area-weighted): {}",
                 formatResultLength(mapRms->maeMean, state.resultUnits, decimals)).c_str());
         }
 
