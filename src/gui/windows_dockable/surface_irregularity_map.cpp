@@ -352,19 +352,22 @@ namespace gui {
         ImGuiUtils::SpacingY(0.5f);
         ImGui::EndChild();
 
-        if (m_irregularityMapService->hasData()) {
+        const bool hasMapData = m_irregularityMapService->hasData();
+        ImGuiUtils::SectionHeader(tr("Analysis"));
+        // Same air under the bar as the property grids give their rows
+        // (CellPadding.y): this section opens with plain text, which would
+        // otherwise stick to the bar.
+        ImGui::Dummy(ImVec2(0.0f, ImGui::GetStyle().CellPadding.y));
+
+        ImGui::BeginDisabled(!hasMapData);
+        if (!hasMapData) {
+            ImGuiUtils::HintText(tr("Build the surface map first to run the analysis."));
+        } else {
             // The run is pinned to its start slot: check that slot, not the one
             // that happens to be active now (F6 mid-run).
             bool calculating = m_uiOpMonitor.hasActiveTasksOnSlot(
                 m_irregularityMapService->getMapCalcSlot(),
                 TaskSource::SurfaceIrregularityMap);
-
-            ImGuiUtils::SectionHeader(tr("Analysis"));
-            // Same air under the bar as the property grids give their rows
-            // (CellPadding.y): this section opens with plain text, which would
-            // otherwise stick to the bar.
-            ImGui::Dummy(ImVec2(0.0f, ImGui::GetStyle().CellPadding.y));
-
             ImGui::BeginDisabled(calculating);
 
             const auto& profiles = m_irregularityMapService->getProfiles();
@@ -499,8 +502,9 @@ namespace gui {
             }
             ImGuiUtils::PopFilledButton();
 
-            ImGui::EndDisabled();
+            ImGui::EndDisabled(); // calculating
         }
+        ImGui::EndDisabled(); // !hasMapData
 
         ImGui::EndChild();
     }

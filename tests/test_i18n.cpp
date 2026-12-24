@@ -543,6 +543,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Analysis",
         "{} sections available for analysis (step {:.1f}°, sampling {})",
         "Find MaxPV",
+        "Build the surface map first to run the analysis.",
         "Find RMS",
         "Maximum P-V section:",
         "  Angle: {:.2f}°",

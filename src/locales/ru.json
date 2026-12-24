@@ -229,6 +229,7 @@
     "many": "Для анализа доступно {} сечений (шаг {:.1f}°, выборка {})"
   },
   "Find MaxPV": "Найти MaxPV",
+  "Build the surface map first to run the analysis.": "Сначала постройте карту поверхности, чтобы выполнить анализ.",
   "Find RMS": "Найти RMS",
   "Maximum P-V section:": "Сечение с максимальным P-V:",
   "  Angle: {:.2f}°": "  Угол: {:.2f}°",
