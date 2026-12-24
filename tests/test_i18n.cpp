@@ -547,7 +547,6 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Find RMS",
         "Maximum P-V section:",
         "  Angle: {:.2f}°",
-        "  Angle: —",
         "  Peak (P):  {}",
         "  Valley (V): {}",
         "  RMS (relative to nominal): {}",
