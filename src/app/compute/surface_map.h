@@ -94,12 +94,15 @@ namespace app::compute {
                           const app::models::SurfaceData* nominal,
                           int maxVertices);
 
-    /// RMS of the whole map's deviations from nominal: relative to nominal
-    /// (includes piston) and relative to the mean deviation (piston removed).
-    /// Both are area-weighted by the radial coordinate (w = r).
+    /// RMS and mean absolute deviation of the whole map's deviations from
+    /// nominal: relative to nominal (includes piston) and relative to the
+    /// mean deviation (piston removed). All are area-weighted by the radial
+    /// coordinate (w = r).
     struct MapRmsResult {
         double rmsNominal = 0.0;
         double rmsMean = 0.0;
+        double maeNominal = 0.0;
+        double maeMean = 0.0;
         double mean = 0.0;
         size_t pointCount = 0;
     };

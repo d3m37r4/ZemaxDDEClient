@@ -33,10 +33,13 @@ namespace app::models {
         /// section is drawn by index: matching it by angle breaks as soon as
         /// the angle rounding or the step differs.
         int profileIndex = -1;
-        /// RMS of the worst section's deviations from nominal, and with the
-        /// section's mean deviation removed (piston). Both in lens units.
+        /// RMS and mean absolute deviation of the worst section's deviations
+        /// from nominal, and with the section's mean deviation removed
+        /// (piston). All values in lens units.
         double rmsNominal = 0.0;
         double rmsMean = 0.0;
+        double maeNominal = 0.0;
+        double maeMean = 0.0;
     };
 
 }

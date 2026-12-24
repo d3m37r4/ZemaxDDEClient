@@ -106,7 +106,7 @@ TEST(SurfaceMapRms, WorstSectionReportsBothRmsModes) {
     SurfaceMap map;
     app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0});
     // Deltas {+1, -1, +1}: PV = 2, mean = 1/3, RMS(nominal) = 1,
-    // RMS(mean) = sqrt(1 - 1/9).
+    // RMS(mean) = sqrt(1 - 1/9), MAE(nominal) = 1, MAE(mean) = 8/9.
     auto profile = makeProfile(0.0, {1.0, -1.0, 1.0});
 
     auto best = map.findMaxPVSection({profile}, nominal);
@@ -116,6 +116,10 @@ TEST(SurfaceMapRms, WorstSectionReportsBothRmsModes) {
     EXPECT_NEAR(best->rmsMean, std::sqrt(8.0 / 9.0), 1e-12);
     EXPECT_NEAR(best->rmsNominal * best->rmsNominal,
                 best->rmsMean * best->rmsMean + (1.0 / 3.0) * (1.0 / 3.0), 1e-12);
+    EXPECT_NEAR(best->maeNominal, 1.0, 1e-12);
+    EXPECT_NEAR(best->maeMean, 8.0 / 9.0, 1e-12);
+    EXPECT_LE(best->maeNominal, best->rmsNominal);
+    EXPECT_LE(best->maeMean, best->rmsMean);
 }
 
 TEST(SurfaceMapRms, ConstantOffsetIsPistonOnly) {
@@ -128,6 +132,8 @@ TEST(SurfaceMapRms, ConstantOffsetIsPistonOnly) {
     EXPECT_DOUBLE_EQ(best->pv, 0.0);
     EXPECT_DOUBLE_EQ(best->rmsNominal, 2.0);
     EXPECT_DOUBLE_EQ(best->rmsMean, 0.0);
+    EXPECT_DOUBLE_EQ(best->maeNominal, 2.0);
+    EXPECT_DOUBLE_EQ(best->maeMean, 0.0);
 }
 
 TEST(MapRms, EmptyOrInvalidReturnsNullopt) {
@@ -158,6 +164,23 @@ TEST(MapRms, WeightsSamplesByRadius) {
     EXPECT_NEAR(result->mean, 0.5, 1e-12);
     EXPECT_NEAR(result->rmsNominal, std::sqrt(0.5), 1e-12);
     EXPECT_NEAR(result->rmsMean, 0.5, 1e-12);
+    EXPECT_NEAR(result->maeNominal, 0.5, 1e-12);
+    EXPECT_NEAR(result->maeMean, 0.5, 1e-12);
+    EXPECT_LE(result->maeNominal, result->rmsNominal);
+    EXPECT_LE(result->maeMean, result->rmsMean);
+}
+
+TEST(MapRms, MeanAbsoluteDeviationSeparatesPiston) {
+    // Weights {2, 1, 1}, deltas {1, 1, 0}: weighted mean = 3/4.
+    // MAE(nominal) = 3/4. MAE(mean) = (2*0.25 + 0.25 + 0.75) / 4 = 3/8.
+    app::models::SurfaceData nominal = makeProfile(0.0, {0.0, 0.0, 0.0}, {-2.0, 1.0, 1.0});
+    auto profile = makeProfile(0.0, {1.0, 1.0, 0.0}, {-2.0, 1.0, 1.0});
+
+    auto result = computeMapRms({profile}, nominal);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_NEAR(result->mean, 0.75, 1e-12);
+    EXPECT_NEAR(result->maeNominal, 0.75, 1e-12);
+    EXPECT_NEAR(result->maeMean, 0.375, 1e-12);
 }
 
 TEST(MapRms, AveragesAllSectionsAndSkipsNonFinite) {
@@ -172,6 +195,8 @@ TEST(MapRms, AveragesAllSectionsAndSkipsNonFinite) {
     EXPECT_DOUBLE_EQ(result->mean, 1.0);
     EXPECT_DOUBLE_EQ(result->rmsNominal, 1.0);
     EXPECT_DOUBLE_EQ(result->rmsMean, 0.0);
+    EXPECT_DOUBLE_EQ(result->maeNominal, 1.0);
+    EXPECT_DOUBLE_EQ(result->maeMean, 0.0);
 }
 
 TEST(MapRms, RawSquaredEqualsCenteredSquaredPlusMeanSquared) {

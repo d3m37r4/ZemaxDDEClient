@@ -34,8 +34,10 @@ namespace gui {
             "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
             "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
             "are not removed (analog of TEZI / RMS irregularity).\n"
-            "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map RMS "
-            "is averaged over the aperture area (the centre has zero weight).";
+            "Mean absolute deviation (Ra/Sa-like) uses |d| instead of d²: Σ w·|d| / Σ w or "
+            "Σ w·|d - mean| / Σ w.\n"
+            "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map values "
+            "are averaged over the aperture area (the centre has zero weight).";
     }
 
     void GuiManager::renderSurfaceIrregularityMap() {
@@ -414,6 +416,8 @@ namespace gui {
                 ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits, decimals)).c_str());
                 ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals)).c_str());
                 ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("  Mean absolute deviation (relative to nominal): {}", formatResultLength(maxPV->maeNominal, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("  Mean absolute deviation (relative to mean deviation): {}", formatResultLength(maxPV->maeMean, state.resultUnits, decimals)).c_str());
 
                 const std::string worstLabel =
                     std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
@@ -464,6 +468,10 @@ namespace gui {
                     formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals)).c_str());
                 ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
                     formatResultLength(mapRms->rmsMean, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("Map mean absolute deviation (relative to nominal, area-weighted): {}",
+                    formatResultLength(mapRms->maeNominal, state.resultUnits, decimals)).c_str());
+                ImGui::Text(trFormat("Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
+                    formatResultLength(mapRms->maeMean, state.resultUnits, decimals)).c_str());
             }
 
             ImGui::Spacing();

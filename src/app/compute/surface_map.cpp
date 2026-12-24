@@ -55,6 +55,7 @@ namespace app::compute {
         if (nominalSurfaceData.sagDataPoints.size() != numPoints) return std::nullopt;
 
         std::optional<app::models::MaxPVResult> best;
+        double bestMean = 0.0;
 
         for (size_t index = 0; index < profiles.size(); ++index) {
             const auto& profile = profiles[index];
@@ -86,11 +87,27 @@ namespace app::compute {
                 const double meanSquare = sumSq / count;
                 const double mean = sum / count;
                 const double variance = std::max(0.0, meanSquare - mean * mean);
+                bestMean = mean;
                 best = app::models::MaxPVResult{profile.angle, P, V, pv,
                                                static_cast<int>(index),
                                                std::sqrt(std::max(0.0, meanSquare)),
                                                std::sqrt(variance)};
             }
+        }
+
+        if (best.has_value()) {
+            const auto& profile = profiles[static_cast<size_t>(best->profileIndex)];
+            double absNominal = 0.0;
+            double absMean = 0.0;
+            for (size_t i = 0; i < numPoints; ++i) {
+                const double delta = profile.sagDataPoints[i].sag
+                                   - nominalSurfaceData.sagDataPoints[i].sag;
+                absNominal += std::abs(delta);
+                absMean += std::abs(delta - bestMean);
+            }
+            const double count = static_cast<double>(numPoints);
+            best->maeNominal = absNominal / count;
+            best->maeMean = absMean / count;
         }
 
         return best;
@@ -109,6 +126,7 @@ namespace app::compute {
         double sumW = 0.0;
         double sumWD = 0.0;
         double sumWD2 = 0.0;
+        double sumWAbs = 0.0;
         size_t count = 0;
         for (const auto& profile : profiles) {
             if (profile.sagDataPoints.size() != numPoints) continue;
@@ -124,6 +142,7 @@ namespace app::compute {
                 sumW += weight;
                 sumWD += weight * delta;
                 sumWD2 += weight * delta * delta;
+                sumWAbs += weight * std::abs(delta);
                 ++count;
             }
         }
@@ -131,9 +150,24 @@ namespace app::compute {
 
         const double mean = sumWD / sumW;
         const double meanSquare = sumWD2 / sumW;
+        double sumWAbsMean = 0.0;
+        for (const auto& profile : profiles) {
+            if (profile.sagDataPoints.size() != numPoints) continue;
+            for (size_t i = 0; i < numPoints; ++i) {
+                const double delta = profile.sagDataPoints[i].sag
+                                   - nominalSurfaceData.sagDataPoints[i].sag;
+                if (!std::isfinite(delta)) continue;
+                const double weight = std::hypot(profile.sagDataPoints[i].x,
+                                                 profile.sagDataPoints[i].y);
+                if (!std::isfinite(weight) || weight <= 0.0) continue;
+                sumWAbsMean += weight * std::abs(delta - mean);
+            }
+        }
         MapRmsResult result;
         result.rmsNominal = std::sqrt(std::max(0.0, meanSquare));
         result.rmsMean = std::sqrt(std::max(0.0, meanSquare - mean * mean));
+        result.maeNominal = sumWAbs / sumW;
+        result.maeMean = sumWAbsMean / sumW;
         result.mean = mean;
         result.pointCount = count;
         return result;

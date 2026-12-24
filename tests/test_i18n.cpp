@@ -550,8 +550,12 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "  Valley (V): {}",
         "  RMS (relative to nominal): {}",
         "  RMS (relative to mean deviation): {}",
+        "  Mean absolute deviation (relative to nominal): {}",
+        "  Mean absolute deviation (relative to mean deviation): {}",
         "Map RMS (relative to nominal, area-weighted): {}",
         "Map RMS (relative to mean deviation, area-weighted): {}",
+        "Map mean absolute deviation (relative to nominal, area-weighted): {}",
+        "Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
         "Result units",
         "Decimals",
         "Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm).",
@@ -560,8 +564,10 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
         "RMS = sqrt(Σ w·(d - mean)² / Σ w) — removes only piston; tilt, defocus and best-fit sphere "
         "are not removed (analog of TEZI / RMS irregularity).\n"
-        "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map RMS "
-        "is averaged over the aperture area (the centre has zero weight).",
+        "Mean absolute deviation (Ra/Sa-like) uses |d| instead of d²: Σ w·|d| / Σ w or "
+        "Σ w·|d - mean| / Σ w.\n"
+        "Weights: w = 1 for the worst-section profile; w = r = sqrt(x² + y²) for the map, so the map values "
+        "are averaged over the aperture area (the centre has zero weight).",
         "Show worst profile",
         "Show 3D deviation map",
         "Clear all",
