@@ -362,148 +362,158 @@ namespace gui {
         ImGui::BeginDisabled(!hasMapData);
         if (!hasMapData) {
             ImGuiUtils::HintText(tr("Build the surface map first to run the analysis."));
-        } else {
-            // The run is pinned to its start slot: check that slot, not the one
-            // that happens to be active now (F6 mid-run).
-            bool calculating = m_uiOpMonitor.hasActiveTasksOnSlot(
-                m_irregularityMapService->getMapCalcSlot(),
-                TaskSource::SurfaceIrregularityMap);
-            ImGui::BeginDisabled(calculating);
-
-            const auto& profiles = m_irregularityMapService->getProfiles();
-            const auto sectionCount = static_cast<long long>(profiles.size());
-            ImGui::Text("%s", trFormatPlural(sectionCount,
-                "{} section available for analysis (step {:.1f}°, sampling {})",
-                "{} sections available for analysis (step {:.1f}°, sampling {})",
-                profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
-
-            ImGui::TextUnformatted(tr("Result units"));
-            ImGui::SameLine();
-            int unitIndex = static_cast<int>(state.resultUnits);
-            const char* unitNames[] = { "mm", "μm" };
-            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-            if (ImGui::Combo("##ResultUnits", &unitIndex, unitNames, IM_ARRAYSIZE(unitNames))) {
-                state.resultUnits = static_cast<app::services::DisplayUnit>(unitIndex);
-            }
-            ImGui::SameLine();
-            ImGui::TextUnformatted(tr("Decimals"));
-            ImGui::SameLine();
-            const char* decimalNames[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
-            int decimals = std::clamp(state.resultDecimals, 0, 9);
-            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
-            if (ImGui::Combo("##ResultDecimals", &decimals, decimalNames,
-                             IM_ARRAYSIZE(decimalNames))) {
-                state.resultDecimals = decimals;
-            }
-            ImGui::SameLine();
-            ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm)."));
-
-            auto& maxPV = m_irregularityMapService->getMaxPVResult();
-            bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid() && !maxPV.has_value();
-
-            ImGui::BeginDisabled(!canCalculate);
-            const std::string findLabel =
-                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV");
-            if (ImGui::Button(findLabel.c_str())) {
-                m_irregularityMapService->calculateDeviations();
-            }
-            ImGui::EndDisabled();
-
-            if (maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid()) {
-                ImGui::Spacing();
-                ImGui::TextUnformatted(tr("Maximum P-V section:"));
-                ImGui::Text(trFormat("  Angle: {:.2f}°", maxPV->angle).c_str());
-                ImGui::Text(trFormat("  Peak (P):  {}", formatResultLength(maxPV->peak, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("  Valley (V): {}", formatResultLength(maxPV->valley, state.resultUnits, decimals)).c_str());
-                // "P-V" is a term and stays as-is, so this line has no key.
-                ImGui::Text(std::format("  P-V:       {}", formatResultLength(maxPV->pv, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("  RMS (relative to nominal): {}", formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", formatResultLength(maxPV->rmsMean, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("  Mean absolute deviation (relative to nominal): {}", formatResultLength(maxPV->maeNominal, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("  Mean absolute deviation (relative to mean deviation): {}", formatResultLength(maxPV->maeMean, state.resultUnits, decimals)).c_str());
-
-                const std::string worstLabel =
-                    std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
-                if (ImGui::Button(worstLabel.c_str())) {
-                    for (const auto& p : profiles) {
-                        if (std::abs(p.angle - maxPV->angle) < 0.01) {
-                            m_irregularityMapService->m_worstProfileData = p;
-                            m_irregularityMapService->m_showWorstSectionProfile = true;
-                            break;
-                        }
-                    }
-                }
-
-                ImGui::SameLine();
-
-                const std::string deviationLabel =
-                    std::string{ICON_FA_CHART_LINE " "} + tr("Show deviation graphic");
-                if (ImGui::Button(deviationLabel.c_str())) {
-                    if (!m_irregularityMapService->m_worstProfileData.isValid()) {
-                        for (const auto& p : profiles) {
-                            if (std::abs(p.angle - maxPV->angle) < 0.01) {
-                                m_irregularityMapService->m_worstProfileData = p;
-                                break;
-                            }
-                        }
-                    }
-                    m_irregularityMapService->m_showWorstSectionDeviation = true;
-                }
-            }
-
             ImGui::Spacing();
-
-            const auto& mapRms = m_irregularityMapService->getMapRms();
-            const bool canCalcRms = m_irregularityMapService->m_nominalSurfaceData.isValid()
-                                    && !mapRms.has_value();
-            ImGui::BeginDisabled(!canCalcRms);
-            const std::string findRmsLabel =
-                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find RMS");
-            if (ImGui::Button(findRmsLabel.c_str())) {
-                m_irregularityMapService->calculateMapRms();
-            }
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            ImGuiUtils::HelpMarker(tr(kRmsHelpText));
-
-            if (mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid()) {
-                ImGui::Text(trFormat("Map RMS (relative to nominal, area-weighted): {}",
-                    formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
-                    formatResultLength(mapRms->rmsMean, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("Map mean absolute deviation (relative to nominal, area-weighted): {}",
-                    formatResultLength(mapRms->maeNominal, state.resultUnits, decimals)).c_str());
-                ImGui::Text(trFormat("Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
-                    formatResultLength(mapRms->maeMean, state.resultUnits, decimals)).c_str());
-            }
-
-            ImGui::Spacing();
-
-            ImGui::BeginDisabled(!m_irregularityMapService->m_nominalSurfaceData.isValid() || !maxPV.has_value());
-            const std::string deviationMapLabel =
-                std::string{ICON_FA_CHART_LINE " "} + tr("Show 3D deviation map");
-            if (ImGui::Button(deviationMapLabel.c_str())) {
-                m_irregularityMapService->m_showDeviationSurfaceMap = true;
-            }
-            ImGui::EndDisabled();
-
-            ImGui::SameLine();
-
-            ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-            const std::string clearAllLabel = std::string{ICON_FA_TRASH " "} + tr("Clear all");
-            if (ImGui::Button(clearAllLabel.c_str())) {
-                m_irregularityMapService->m_nominalSurfaceData.clear();
-                m_irregularityMapService->clearData();
-                m_irregularityMapService->m_showTolerancedSurfaceMap = false;
-                m_irregularityMapService->m_showDeviationSurfaceMap = false;
-                m_irregularityMapService->m_showWorstSectionProfile = false;
-                m_irregularityMapService->m_showWorstSectionDeviation = false;
-                m_irregularityMapService->m_worstProfileData.clear();
-            }
-            ImGuiUtils::PopFilledButton();
-
-            ImGui::EndDisabled(); // calculating
         }
+        // The run is pinned to its start slot: check that slot, not the one
+        // that happens to be active now (F6 mid-run).
+        bool calculating = hasMapData && m_uiOpMonitor.hasActiveTasksOnSlot(
+            m_irregularityMapService->getMapCalcSlot(),
+            TaskSource::SurfaceIrregularityMap);
+        const auto& profiles = m_irregularityMapService->getProfiles();
+        const auto& mapRms = m_irregularityMapService->getMapRms();
+        auto& maxPV = m_irregularityMapService->getMaxPVResult();
+
+        ImGui::BeginDisabled(calculating);
+
+        const auto sectionCount = static_cast<long long>(profiles.size());
+        ImGui::Text("%s", trFormatPlural(sectionCount,
+            "{} section available for analysis (step {:.1f}°, sampling {})",
+            "{} sections available for analysis (step {:.1f}°, sampling {})",
+            profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
+
+        ImGui::TextUnformatted(tr("Result units"));
+        ImGui::SameLine();
+        int unitIndex = static_cast<int>(state.resultUnits);
+        const char* unitNames[] = { "mm", "μm" };
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+        if (ImGui::Combo("##ResultUnits", &unitIndex, unitNames, IM_ARRAYSIZE(unitNames))) {
+            state.resultUnits = static_cast<app::services::DisplayUnit>(unitIndex);
+        }
+        ImGui::SameLine();
+        ImGui::TextUnformatted(tr("Decimals"));
+        ImGui::SameLine();
+        const char* decimalNames[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+        int decimals = std::clamp(state.resultDecimals, 0, 9);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
+        if (ImGui::Combo("##ResultDecimals", &decimals, decimalNames,
+                         IM_ARRAYSIZE(decimalNames))) {
+            state.resultDecimals = decimals;
+        }
+        ImGui::SameLine();
+        ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V and RMS values; calculations stay in lens units (mm)."));
+
+        const bool hasPv = maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
+        const bool hasMapRms = mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
+        const std::string noValue = "—";
+        const auto resultText = [&](double value, bool available) {
+            return available ? formatResultLength(value, state.resultUnits, decimals) : noValue;
+        };
+
+        bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid() && !maxPV.has_value();
+
+        ImGui::BeginDisabled(!canCalculate);
+        const std::string findLabel =
+            std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV");
+        if (ImGui::Button(findLabel.c_str())) {
+            m_irregularityMapService->calculateDeviations();
+        }
+        ImGui::EndDisabled();
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted(tr("Maximum P-V section:"));
+        if (hasPv) {
+            ImGui::Text(trFormat("  Angle: {:.2f}°", maxPV->angle).c_str());
+        } else {
+            ImGui::TextUnformatted(tr("  Angle: —"));
+        }
+        ImGui::Text(trFormat("  Peak (P):  {}", resultText(maxPV ? maxPV->peak : 0.0, hasPv)).c_str());
+        ImGui::Text(trFormat("  Valley (V): {}", resultText(maxPV ? maxPV->valley : 0.0, hasPv)).c_str());
+        // "P-V" is a term and stays as-is, so this line has no key.
+        ImGui::Text(std::format("  P-V:       {}", resultText(maxPV ? maxPV->pv : 0.0, hasPv)).c_str());
+        ImGui::Text(trFormat("  RMS (relative to nominal): {}", resultText(maxPV ? maxPV->rmsNominal : 0.0, hasPv)).c_str());
+        ImGui::Text(trFormat("  RMS (relative to mean deviation): {}", resultText(maxPV ? maxPV->rmsMean : 0.0, hasPv)).c_str());
+        ImGui::Text(trFormat("  Mean absolute deviation (relative to nominal): {}", resultText(maxPV ? maxPV->maeNominal : 0.0, hasPv)).c_str());
+        ImGui::Text(trFormat("  Mean absolute deviation (relative to mean deviation): {}", resultText(maxPV ? maxPV->maeMean : 0.0, hasPv)).c_str());
+
+        ImGui::BeginDisabled(!hasPv);
+        const std::string worstLabel =
+            std::string{ICON_FA_CHART_LINE " "} + tr("Show worst profile");
+        if (ImGui::Button(worstLabel.c_str()) && hasPv) {
+            for (const auto& p : profiles) {
+                if (std::abs(p.angle - maxPV->angle) < 0.01) {
+                    m_irregularityMapService->m_worstProfileData = p;
+                    m_irregularityMapService->m_showWorstSectionProfile = true;
+                    break;
+                }
+            }
+        }
+
+        ImGui::SameLine();
+
+        const std::string deviationLabel =
+            std::string{ICON_FA_CHART_LINE " "} + tr("Show deviation graphic");
+        if (ImGui::Button(deviationLabel.c_str()) && hasPv) {
+            if (!m_irregularityMapService->m_worstProfileData.isValid()) {
+                for (const auto& p : profiles) {
+                    if (std::abs(p.angle - maxPV->angle) < 0.01) {
+                        m_irregularityMapService->m_worstProfileData = p;
+                        break;
+                    }
+                }
+            }
+            m_irregularityMapService->m_showWorstSectionDeviation = true;
+        }
+        ImGui::EndDisabled();
+
+        ImGui::Spacing();
+
+        const bool canCalcRms = m_irregularityMapService->m_nominalSurfaceData.isValid()
+                                && !mapRms.has_value();
+        ImGui::BeginDisabled(!canCalcRms);
+        const std::string findRmsLabel =
+            std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find RMS");
+        if (ImGui::Button(findRmsLabel.c_str())) {
+            m_irregularityMapService->calculateMapRms();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGuiUtils::HelpMarker(tr(kRmsHelpText));
+
+        ImGui::Text(trFormat("Map RMS (relative to nominal, area-weighted): {}",
+            resultText(mapRms ? mapRms->rmsNominal : 0.0, hasMapRms)).c_str());
+        ImGui::Text(trFormat("Map RMS (relative to mean deviation, area-weighted): {}",
+            resultText(mapRms ? mapRms->rmsMean : 0.0, hasMapRms)).c_str());
+        ImGui::Text(trFormat("Map mean absolute deviation (relative to nominal, area-weighted): {}",
+            resultText(mapRms ? mapRms->maeNominal : 0.0, hasMapRms)).c_str());
+        ImGui::Text(trFormat("Map mean absolute deviation (relative to mean deviation, area-weighted): {}",
+            resultText(mapRms ? mapRms->maeMean : 0.0, hasMapRms)).c_str());
+
+        ImGui::Spacing();
+
+        ImGui::BeginDisabled(!m_irregularityMapService->m_nominalSurfaceData.isValid() || !maxPV.has_value());
+        const std::string deviationMapLabel =
+            std::string{ICON_FA_CHART_LINE " "} + tr("Show 3D deviation map");
+        if (ImGui::Button(deviationMapLabel.c_str())) {
+            m_irregularityMapService->m_showDeviationSurfaceMap = true;
+        }
+        ImGui::EndDisabled();
+
+        ImGui::SameLine();
+
+        ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
+        const std::string clearAllLabel = std::string{ICON_FA_TRASH " "} + tr("Clear all");
+        if (ImGui::Button(clearAllLabel.c_str())) {
+            m_irregularityMapService->m_nominalSurfaceData.clear();
+            m_irregularityMapService->clearData();
+            m_irregularityMapService->m_showTolerancedSurfaceMap = false;
+            m_irregularityMapService->m_showDeviationSurfaceMap = false;
+            m_irregularityMapService->m_showWorstSectionProfile = false;
+            m_irregularityMapService->m_showWorstSectionDeviation = false;
+            m_irregularityMapService->m_worstProfileData.clear();
+        }
+        ImGuiUtils::PopFilledButton();
+
+        ImGui::EndDisabled(); // calculating
         ImGui::EndDisabled(); // !hasMapData
 
         ImGui::EndChild();

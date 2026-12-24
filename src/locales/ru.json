@@ -233,6 +233,7 @@
   "Find RMS": "Найти RMS",
   "Maximum P-V section:": "Сечение с максимальным P-V:",
   "  Angle: {:.2f}°": "  Угол: {:.2f}°",
+  "  Angle: —": "  Угол: —",
   "  Peak (P):  {}": "  Пик (P):  {}",
   "  Valley (V): {}": "  Впадина (V): {}",
   "  RMS (relative to nominal): {}": "  RMS (относительно номинала): {}",
