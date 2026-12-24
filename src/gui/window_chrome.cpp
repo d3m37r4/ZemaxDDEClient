@@ -217,7 +217,13 @@ std::string truncateToWidth(ImFont* font, float fontSize, float avail,
 } // namespace
 
 void setCloseHandler(const void* token, std::function<void()> onClose) {
-    closeHandlers()[token] = std::move(onClose);
+    auto& handlers = closeHandlers();
+    // Register once per stable token: callers invoke this every frame, and
+    // replacing the function object each frame only churns the heap.
+    if (handlers.find(token) != handlers.end()) {
+        return;
+    }
+    handlers.emplace(token, std::move(onClose));
 }
 
 bool minimizedAndShelved(const void* token, std::string_view title) {

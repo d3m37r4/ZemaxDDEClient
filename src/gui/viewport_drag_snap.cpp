@@ -1,5 +1,7 @@
 #include "gui/viewport_drag_snap.h"
 
+#include <iterator>
+
 #include "gui/placement_geometry.h"
 #include "gui/viewport_placement.h"
 
@@ -34,6 +36,13 @@ namespace gui::placement {
                 m_dragCandidate = viewport->ID;
             }
             previous->second = viewport->Pos;
+        }
+
+        // Forget positions of platform viewports ImGui destroyed (floating
+        // windows closed / recreated) so the map cannot grow past the live set.
+        for (auto it = m_lastPos.begin(); it != m_lastPos.end();) {
+            it = ImGui::FindViewportByID(it->first) == nullptr
+                ? m_lastPos.erase(it) : std::next(it);
         }
 
         if (!ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {

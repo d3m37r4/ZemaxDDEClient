@@ -197,10 +197,12 @@ namespace gui {
                 m_logger->addLog(std::format(
                     "[GUI] Interface font '{}' has no Cyrillic glyphs; using Segoe UI", file));
             }
-            m_fontPath = requestedPath;
             if (!requestedPath.empty()) {
                 loadFonts(std::string{});
             }
+            // Remember the requested (rejected) path so setFontPath() does not
+            // schedule the same fallback reload again on every settings apply.
+            m_fontPath = requestedPath;
             return;
         }
 
@@ -363,6 +365,14 @@ namespace gui {
             }
         }
 
+        // Only secondary viewports that are still alive belong in the trace
+        // map: ImGui destroys platform viewports when floating windows close,
+        // so entries for gone HWNDs would otherwise accumulate forever.
+        std::erase_if(g_windowTrace, [&secondaryPanels](const auto& entry) {
+            return std::find(secondaryPanels.begin(), secondaryPanels.end(),
+                             entry.first) == secondaryPanels.end();
+        });
+
         // Band contract: our windows live directly around the main window and
         // never cross the z-order of unrelated applications. While a modal
         // dialog is open, a popup rendered into the main window's framebuffer
@@ -457,8 +467,12 @@ namespace gui {
 
         // Drop destroyed windows from the prepared list (handles are reused by
         // the OS, so a stale entry could skip the polish for a new window).
-        std::erase_if(m_preparedViewports,
-                      [](void* entry) { return !::IsWindow(static_cast<HWND>(entry)); });
+        // Compare against the live platform list, not only IsWindow: a reused
+        // HWND would otherwise look alive and carry a stale prepared mark.
+        std::erase_if(m_preparedViewports, [&secondaryPanels](void* entry) {
+            return std::find(secondaryPanels.begin(), secondaryPanels.end(),
+                             static_cast<HWND>(entry)) == secondaryPanels.end();
+        });
 
         const HWND foreground = ::GetForegroundWindow();
         // Raise-all trigger (variant "external focus only"): react when the

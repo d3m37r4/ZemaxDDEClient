@@ -44,7 +44,7 @@ bool minimizedAndShelved(const void* token, std::string_view title);
 /// caller's render path. Plots flip their own open flag, panels drop their
 /// View-menu visibility. Without a handler the tile x hides the window the
 /// same way (clears the chrome state) but skips the caller-side close.
-/// Re-registers every frame, alongside setPersistentKey.
+/// Safe to call every frame: only the first registration per token is kept.
 void setCloseHandler(const void* token, std::function<void()> onClose);
 
 /// Forces the window rect while maximized (dock area, below the menu bar,
