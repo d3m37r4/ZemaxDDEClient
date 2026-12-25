@@ -405,15 +405,16 @@ namespace gui {
         const bool hasPv = maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
         const bool hasMapRms = mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
 
-        bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid() && !maxPV.has_value();
-
-        ImGui::BeginDisabled(!canCalculate);
-        const std::string findLabel =
-            std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV");
-        if (ImGui::Button(findLabel.c_str())) {
-            m_irregularityMapService->calculateDeviations();
+        if (!maxPV.has_value()) {
+            bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid();
+            ImGui::BeginDisabled(!canCalculate);
+            const std::string findLabel =
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find MaxPV");
+            if (ImGui::Button(findLabel.c_str())) {
+                m_irregularityMapService->calculateDeviations();
+            }
+            ImGui::EndDisabled();
         }
-        ImGui::EndDisabled();
 
         auto renderUnitRows = [&](app::services::DisplayUnit& units, int& decimals,
                                   const char* scope, const char* unitsHelp) {
@@ -509,17 +510,17 @@ namespace gui {
             }
         }
 
-        ImGui::Spacing();
-
-        const bool canCalcRms = m_irregularityMapService->m_nominalSurfaceData.isValid()
-                                && !mapRms.has_value();
-        ImGui::BeginDisabled(!canCalcRms);
-        const std::string findRmsLabel =
-            std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find RMS");
-        if (ImGui::Button(findRmsLabel.c_str())) {
-            m_irregularityMapService->calculateMapRms();
+        if (!mapRms.has_value()) {
+            ImGui::Spacing();
+            const bool canCalcRms = m_irregularityMapService->m_nominalSurfaceData.isValid();
+            ImGui::BeginDisabled(!canCalcRms);
+            const std::string findRmsLabel =
+                std::string{ICON_FA_MAGNIFYING_GLASS " "} + tr("Find RMS");
+            if (ImGui::Button(findRmsLabel.c_str())) {
+                m_irregularityMapService->calculateMapRms();
+            }
+            ImGui::EndDisabled();
         }
-        ImGui::EndDisabled();
 
         if (hasMapRms) {
             ImGui::Spacing();
