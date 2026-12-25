@@ -422,6 +422,28 @@ namespace ImGuiUtils {
         ImGui::PopID();
     }
 
+    /// Two-column row whose value cell hosts a custom widget (for example a
+    /// combo box) instead of selectable text. An optional tooltip adds a (?)
+    /// help marker after the label.
+    template <typename DrawWidget>
+    inline void PropertyGridControlRow(const char* label, const char* tooltip, DrawWidget&& drawWidget) {
+        auto& stack = detail::propertyGridStack();
+        if (stack.empty() || !stack.back().active) return;
+        const int rowIndex = stack.back().nextRow++;
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(label);
+        if (tooltip != nullptr && *tooltip) {
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+            HelpMarker(tooltip);
+        }
+        ImGui::TableSetColumnIndex(1);
+        ImGui::PushID(rowIndex);
+        drawWidget();
+        ImGui::PopID();
+    }
+
     /// Width of the title-bar chrome strip (menu, minimize, maximize and
     /// close squares with pitch), computed from the live style - used as a
     /// floor so any theme/DPI keeps the text clear of the buttons
