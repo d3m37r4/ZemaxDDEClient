@@ -112,11 +112,12 @@ namespace gui {
         ImGuiStorage* plotStorage = ImGuiUtils::PlotStorage();
         if (!ImGui::BeginMenuBar()) return;
 
-        enum class Item { Settings, Colormap, ResetZoom, CopyData, SaveImage };
+        enum class Item { Settings, Colormap, ResetZoom, CopyData, CopyImage, SaveImage };
         const std::string settingsLabel = std::string{ICON_FA_GEARS " "} + tr("Settings");
         const std::string colormapLabel = std::string{ICON_FA_PALETTE " "} + tr("Colormap");
         const std::string resetLabel = ImGuiUtils::ResetZoomMenuLabel();
         const std::string copyLabel = ImGuiUtils::CopyDataMenuLabel();
+        const std::string copyImageLabel = ImGuiUtils::CopyImageMenuLabel();
         const std::string saveLabel = ImGuiUtils::SaveImageMenuLabel();
 
         struct Entry {
@@ -128,6 +129,7 @@ namespace gui {
         if (is3D && colormapIdx) entries.push_back({Item::Colormap, &colormapLabel});
         entries.push_back({Item::ResetZoom, &resetLabel});
         entries.push_back({Item::CopyData, &copyLabel});
+        entries.push_back({Item::CopyImage, &copyImageLabel});
         entries.push_back({Item::SaveImage, &saveLabel});
 
         auto drawItem = [&](Item item) {
@@ -204,6 +206,9 @@ namespace gui {
                     break;
                 case Item::CopyData:
                     ImGuiUtils::CopyDataMenuItem(plotStorage);
+                    break;
+                case Item::CopyImage:
+                    ImGuiUtils::CopyImageMenuItem(plotStorage);
                     break;
                 case Item::SaveImage:
                     ImGuiUtils::SaveImageMenu(plotStorage);
@@ -294,6 +299,11 @@ namespace gui {
                                          capturePos, captureSize,
                                          ImGuiUtils::PlotExportResolution());
             }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
         ImGui::PopStyleColor();
         ImPlot::PopStyleColor();
@@ -360,6 +370,11 @@ namespace gui {
                                          capturePos, captureSize,
                                          ImGuiUtils::PlotExportResolution());
             }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
         ImGui::PopStyleColor();
         ImPlot::PopStyleColor();
@@ -424,6 +439,11 @@ namespace gui {
                 plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
                                          capturePos, captureSize,
                                          ImGuiUtils::PlotExportResolution());
+            }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
             }
         }
         ImGui::PopStyleColor();

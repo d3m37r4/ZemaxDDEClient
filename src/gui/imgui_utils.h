@@ -49,11 +49,13 @@ namespace ImGuiUtils {
     /// it matches the scope the toolbar menu writes from and the plot consumer
     /// reads at window scope - GetID() would hash into two different IDs).
     /// kPlotRequestReset (1) -> refit the axes on the click frame;
-    /// kPlotRequestCopy (2) -> copy the plot series to the clipboard as CSV.
-    /// kPlotRequestSaveImage (3) -> open a save dialog for the plot frame.
+    /// kPlotRequestCopy (2) -> copy the plot series to the clipboard as CSV;
+    /// kPlotRequestSaveImage (3) -> open a save dialog for the plot frame;
+    /// kPlotRequestCopyImage (4) -> copy the rendered plot image to the clipboard.
     inline constexpr int kPlotRequestReset = 1;
     inline constexpr int kPlotRequestCopy = 2;
     inline constexpr int kPlotRequestSaveImage = 3;
+    inline constexpr int kPlotRequestCopyImage = 4;
 
     inline ImGuiID PlotRequestFlagId() {
         return ImHashStr("PlotRequest");
@@ -153,6 +155,10 @@ namespace ImGuiUtils {
         return std::string{ICON_FA_IMAGE " "} + i18n::tr("Save Image");
     }
 
+    inline std::string CopyImageMenuLabel() {
+        return std::string{ICON_FA_CLIPBOARD " "} + i18n::tr("Copy Image");
+    }
+
     inline void ResetZoomMenuItem(ImGuiStorage* storage = nullptr) {
         if (ImGui::MenuItem(ResetZoomMenuLabel().c_str())) {
             SetPlotRequest(kPlotRequestReset, storage);
@@ -162,6 +168,12 @@ namespace ImGuiUtils {
     inline void CopyDataMenuItem(ImGuiStorage* storage = nullptr) {
         if (ImGui::MenuItem(CopyDataMenuLabel().c_str())) {
             SetPlotRequest(kPlotRequestCopy, storage);
+        }
+    }
+
+    inline void CopyImageMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(CopyImageMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestCopyImage, storage);
         }
     }
 

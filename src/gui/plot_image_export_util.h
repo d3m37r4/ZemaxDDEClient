@@ -21,4 +21,11 @@ namespace gui::plot_export {
     /// place - the encoders expect the top row first.
     void flipRows(std::vector<unsigned char>& pixels, int width, int height);
 
+    /// Packs a top-down RGBA8 buffer into a CF_DIB payload (40-byte
+    /// BITMAPINFOHEADER + 24-bit BGR rows, bottom-up, padded to 4 bytes) so
+    /// Word/Excel/Paint can paste the image straight from the clipboard.
+    /// Returns an empty vector on invalid input.
+    std::vector<unsigned char> buildClipboardDib(const std::vector<unsigned char>& rgba,
+                                                 int width, int height);
+
 }

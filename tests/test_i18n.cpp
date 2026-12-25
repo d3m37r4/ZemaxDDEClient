@@ -607,6 +607,7 @@ TEST(ShippedCatalog, PlotWindowsWave3KeysArePresent) {
         // imgui_utils.h - detached plot toolbar
         "Reset Zoom",
         "Copy Data",
+        "Copy Image",
         "Save Image",
         "Resolution",
         "Lock aspect",
@@ -878,6 +879,7 @@ TEST(ShippedCatalog, ToastsAndProgressKeysArePresent) {
         "Copied to clipboard",
         "Copy to clipboard",
         "Image saved: {}",
+        "Image copied to clipboard",
         // update checker worker error (tr() at the point of display)
         "GitHub API returned HTTP {}",
         // operation cancel state, set by the DDE layer

@@ -424,6 +424,11 @@ namespace gui {
                                          capturePos, captureSize,
                                          ImGuiUtils::PlotExportResolution());
             }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
         ImPlot3D::PopStyleColor();
     }
@@ -587,6 +592,11 @@ namespace gui {
                                          ImGui::GetWindowDrawList(),
                                          capturePos, captureSize,
                                          ImGuiUtils::PlotExportResolution());
+            }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
             }
         }
         ImPlot3D::PopStyleColor();

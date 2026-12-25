@@ -1,7 +1,13 @@
 #include <algorithm>
+#include <cstring>
 #include <exception>
 #include <format>
 #include <vector>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 
 #include <nfd.h>
 
@@ -161,6 +167,57 @@ namespace gui::plot_export {
             }
             return false;
         }
+
+        bool setClipboardBytes(UINT format, const void* data, size_t bytes) {
+            HGLOBAL handle = GlobalAlloc(GMEM_MOVEABLE, bytes);
+            if (!handle) {
+                return false;
+            }
+            void* target = GlobalLock(handle);
+            if (!target) {
+                GlobalFree(handle);
+                return false;
+            }
+            std::memcpy(target, data, bytes);
+            GlobalUnlock(handle);
+            if (!SetClipboardData(format, handle)) {
+                GlobalFree(handle);
+                return false;
+            }
+            return true;
+        }
+
+        // Puts the top-down RGBA frame on the clipboard in two formats: CF_DIB
+        // (Word/Excel/Paint) and the registered PNG format (browsers, modern
+        // Office). Either one succeeding counts as a copy.
+        bool copyImageToClipboard(const std::vector<unsigned char>& pixels, int width, int height) {
+            const std::vector<unsigned char> dib = buildClipboardDib(pixels, width, height);
+            if (dib.empty()) {
+                return false;
+            }
+            int pngSize = 0;
+            unsigned char* png = stbi_write_png_to_mem(pixels.data(), width * 4,
+                                                       width, height, 4, &pngSize);
+            if (!OpenClipboard(nullptr)) {
+                if (png) STBIW_FREE(png);
+                return false;
+            }
+            bool copied = false;
+            if (EmptyClipboard()) {
+                const bool dibOk = setClipboardBytes(CF_DIB, dib.data(), dib.size());
+                bool pngOk = false;
+                if (png && pngSize > 0) {
+                    const UINT pngFormat = RegisterClipboardFormatW(L"PNG");
+                    if (pngFormat != 0) {
+                        pngOk = setClipboardBytes(pngFormat, png, static_cast<size_t>(pngSize));
+                    }
+                }
+                copied = dibOk || pngOk;
+            }
+            CloseClipboard();
+            if (png) STBIW_FREE(png);
+            return copied;
+        }
     }
 
     void queueJob(const Job& job) {
@@ -181,12 +238,13 @@ namespace gui::plot_export {
             }
         };
 
+        const char* action = job.toClipboard ? "copy" : "export";
         if (!job.drawList) {
-            log("[GUI] Plot image export skipped: no draw list captured");
+            log(std::format("[GUI] Plot image {} skipped: no draw list captured", action));
             return;
         }
         if (job.displaySize.x <= 0.0f || job.displaySize.y <= 0.0f) {
-            log("[GUI] Plot image export skipped: empty plot rect");
+            log(std::format("[GUI] Plot image {} skipped: empty plot rect", action));
             return;
         }
         const int width = std::clamp(job.targetWidth, kMinExportSide, kMaxExportSide);
@@ -194,18 +252,18 @@ namespace gui::plot_export {
         GLint maxTextureSize = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
         if (maxTextureSize > 0 && (width > maxTextureSize || height > maxTextureSize)) {
-            log(std::format("[GUI] Plot image export skipped: {}x{} exceeds the GPU limit of {} px",
-                            width, height, maxTextureSize));
+            log(std::format("[GUI] Plot image {} skipped: {}x{} exceeds the GPU limit of {} px",
+                            action, width, height, maxTextureSize));
             return;
         }
-        if (imageFormatFromPath(job.targetPath) == ImageFormat::Unknown) {
+        if (!job.toClipboard && imageFormatFromPath(job.targetPath) == ImageFormat::Unknown) {
             log(std::format("[GUI] Plot image export skipped: unsupported file type '{}'",
                             job.targetPath));
             return;
         }
         if (!ensureTarget(width, height)) {
-            log(std::format("[GUI] Plot image export failed: cannot create {}x{} offscreen target",
-                            width, height));
+            log(std::format("[GUI] Plot image {} failed: cannot create {}x{} offscreen target",
+                            action, width, height));
             return;
         }
 
@@ -237,6 +295,18 @@ namespace gui::plot_export {
         glViewport(previousViewport[0], previousViewport[1],
                    previousViewport[2], previousViewport[3]);
         flipRows(pixels, width, height);
+
+        if (job.toClipboard) {
+            if (!copyImageToClipboard(pixels, width, height)) {
+                log(std::format("[GUI] Plot image copy failed: clipboard unavailable ({}x{})",
+                                width, height));
+                notify::error(i18n::tr("Copy failed"));
+                return;
+            }
+            log(std::format("[GUI] Plot image copied to clipboard ({}x{})", width, height));
+            notify::success(i18n::tr("Image copied to clipboard"));
+            return;
+        }
 
         if (!writeImage(job.targetPath, width, height, pixels)) {
             log(std::format("[GUI] Plot image write failed: {}", job.targetPath));
@@ -306,6 +376,24 @@ namespace gui::plot_export {
             queueJob(job);
         } catch (const std::exception& ex) {
             logger.addLog(std::format("[GUI] Plot image save threw: {}", ex.what()));
+        }
+    }
+
+    void requestCopyToClipboard(Logger& logger, ImDrawList* drawList,
+                                const ImVec2& plotPos, const ImVec2& plotSize,
+                                const ImVec2& resolution) {
+        try {
+            Job job;
+            job.drawList = drawList;
+            job.displayPos = plotPos;
+            job.displaySize = plotSize;
+            job.targetWidth = static_cast<int>(resolution.x);
+            job.targetHeight = static_cast<int>(resolution.y);
+            job.toClipboard = true;
+            job.logger = &logger;
+            queueJob(job);
+        } catch (const std::exception& ex) {
+            logger.addLog(std::format("[GUI] Plot image copy threw: {}", ex.what()));
         }
     }
 }

@@ -267,6 +267,8 @@
   "Surface map calculation cancelled": "Расчёт карты поверхности отменён",
   "Reset Zoom": "Сбросить масштаб",
   "Copy Data": "Копировать данные",
+  "Copy Image": "Копировать изображение",
+  "Image copied to clipboard": "Изображение скопировано в буфер обмена",
   "Save Image": "Сохранить изображение",
   "Resolution": "Разрешение",
   "Lock aspect": "Сохранять пропорции",
