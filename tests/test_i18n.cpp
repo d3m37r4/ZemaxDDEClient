@@ -206,7 +206,7 @@ TEST(ShippedCatalog, PluralEntriesHaveFullRussianForms) {
         "Toleranced Surface Profile ({}°, {} pts){}",
         "Nominal Surface Profile ({}°, {} pts){}",
         "Worst Section ({}°, {} pts)",
-        "{} sections available for analysis (step {:.1f}°, sampling {})",
+        "The surface map is ready for analysis: {} sections, {:.1f}° apart, {} points each.",
     };
     for (const char* key : kPluralKeys) {
         ASSERT_TRUE(j.contains(key)) << "missing plural translation for key: " << key;
@@ -541,7 +541,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Estimated DDE requests:",
         "Angle step raised to {:.3f}° to stay within the request budget",
         "Analysis",
-        "{} sections available for analysis (step {:.1f}°, sampling {})",
+        "The surface map is ready for analysis: {} sections, {:.1f}° apart, {} points each.",
         "Find MaxPV",
         "Build the surface map first to run the analysis.",
         "Find RMS",

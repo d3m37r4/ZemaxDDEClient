@@ -398,30 +398,9 @@ namespace gui {
 
         const auto sectionCount = static_cast<long long>(profiles.size());
         ImGui::Text("%s", trFormatPlural(sectionCount,
-            "{} section available for analysis (step {:.1f}°, sampling {})",
-            "{} sections available for analysis (step {:.1f}°, sampling {})",
+            "The surface map is ready for analysis: {} section, {:.1f}° apart, {} points each.",
+            "The surface map is ready for analysis: {} sections, {:.1f}° apart, {} points each.",
             profiles.size(), state.tolerancedAngleStep, state.tolerancedSampling).c_str());
-
-        ImGui::TextUnformatted(tr("Result units"));
-        ImGui::SameLine();
-        int unitIndex = static_cast<int>(state.resultUnits);
-        const char* unitNames[] = { "mm", "μm" };
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-        if (ImGui::Combo("##ResultUnits", &unitIndex, unitNames, IM_ARRAYSIZE(unitNames))) {
-            state.resultUnits = static_cast<app::services::DisplayUnit>(unitIndex);
-        }
-        ImGui::SameLine();
-        ImGui::TextUnformatted(tr("Decimals"));
-        ImGui::SameLine();
-        const char* decimalNames[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
-        int decimals = std::clamp(state.resultDecimals, 0, 9);
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
-        if (ImGui::Combo("##ResultDecimals", &decimals, decimalNames,
-                         IM_ARRAYSIZE(decimalNames))) {
-            state.resultDecimals = decimals;
-        }
-        ImGui::SameLine();
-        ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm)."));
 
         const bool hasPv = maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
         const bool hasMapRms = mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
@@ -436,9 +415,36 @@ namespace gui {
         }
         ImGui::EndDisabled();
 
+        auto renderUnitControls = [&](app::services::DisplayUnit& units, int& decimals, const char* id) {
+            ImGui::PushID(id);
+            ImGui::TextUnformatted(tr("Result units"));
+            ImGui::SameLine();
+            int unitIndex = static_cast<int>(units);
+            const char* unitNames[] = { "mm", "μm" };
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+            if (ImGui::Combo("##ResultUnits", &unitIndex, unitNames, IM_ARRAYSIZE(unitNames))) {
+                units = static_cast<app::services::DisplayUnit>(unitIndex);
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted(tr("Decimals"));
+            ImGui::SameLine();
+            const char* decimalNames[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+            int value = std::clamp(decimals, 0, 9);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
+            if (ImGui::Combo("##ResultDecimals", &value, decimalNames,
+                             IM_ARRAYSIZE(decimalNames))) {
+                decimals = value;
+            }
+            ImGui::SameLine();
+            ImGuiUtils::HelpMarker(tr("Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm)."));
+            ImGui::PopID();
+        };
+
         if (hasPv) {
             ImGui::Spacing();
             ImGui::TextUnformatted(tr("Maximum P-V section:"));
+            renderUnitControls(state.pvSectionUnits, state.pvSectionDecimals, "PV");
+            const int decimals = std::clamp(state.pvSectionDecimals, 0, 9);
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float sectionLabelWidth = [&]() {
@@ -457,19 +463,19 @@ namespace gui {
             }();
             ImGuiUtils::BeginPropertyGrid("##WorstSection", sectionLabelWidth);
             ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{:.2f}°", maxPV->angle).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Peak (P)"), formatResultLength(maxPV->peak, state.resultUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Valley (V)"), formatResultLength(maxPV->valley, state.resultUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow("P-V", formatResultLength(maxPV->pv, state.resultUnits, decimals).c_str());
+            ImGuiUtils::PropertyGridRow(tr("Peak (P)"), formatResultLength(maxPV->peak, state.pvSectionUnits, decimals).c_str());
+            ImGuiUtils::PropertyGridRow(tr("Valley (V)"), formatResultLength(maxPV->valley, state.pvSectionUnits, decimals).c_str());
+            ImGuiUtils::PropertyGridRow("P-V", formatResultLength(maxPV->pv, state.pvSectionUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to nominal)"),
-                formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals).c_str(),
+                formatResultLength(maxPV->rmsNominal, state.pvSectionUnits, decimals).c_str(),
                 tr(kRmsHelpText));
             ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to mean deviation)"),
-                formatResultLength(maxPV->rmsMean, state.resultUnits, decimals).c_str());
+                formatResultLength(maxPV->rmsMean, state.pvSectionUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Ra (relative to nominal)"),
-                formatResultLength(maxPV->maeNominal, state.resultUnits, decimals).c_str(),
+                formatResultLength(maxPV->maeNominal, state.pvSectionUnits, decimals).c_str(),
                 tr(kRaHelpText));
             ImGuiUtils::PropertyGridRow(tr("Ra (relative to mean deviation)"),
-                formatResultLength(maxPV->maeMean, state.resultUnits, decimals).c_str());
+                formatResultLength(maxPV->maeMean, state.pvSectionUnits, decimals).c_str());
             ImGuiUtils::EndPropertyGrid();
             ImGuiUtils::SpacingY(0.25f);
 
@@ -516,6 +522,8 @@ namespace gui {
 
         if (hasMapRms) {
             ImGui::TextUnformatted(tr("Surface metrics:"));
+            renderUnitControls(state.surfaceMetricsUnits, state.surfaceMetricsDecimals, "Surface");
+            const int surfaceDecimals = std::clamp(state.surfaceMetricsDecimals, 0, 9);
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float surfaceLabelWidth = [&]() {
@@ -533,15 +541,15 @@ namespace gui {
             }();
             ImGuiUtils::BeginPropertyGrid("##SurfaceMetrics", surfaceLabelWidth);
             ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals).c_str(),
+                formatResultLength(mapRms->rmsNominal, state.surfaceMetricsUnits, surfaceDecimals).c_str(),
                 tr(kRmsHelpText));
             ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to mean deviation, area-weighted)"),
-                formatResultLength(mapRms->rmsMean, state.resultUnits, decimals).c_str());
+                formatResultLength(mapRms->rmsMean, state.surfaceMetricsUnits, surfaceDecimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->maeNominal, state.resultUnits, decimals).c_str(),
+                formatResultLength(mapRms->maeNominal, state.surfaceMetricsUnits, surfaceDecimals).c_str(),
                 tr(kSaHelpText));
             ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to mean deviation, area-weighted)"),
-                formatResultLength(mapRms->maeMean, state.resultUnits, decimals).c_str());
+                formatResultLength(mapRms->maeMean, state.surfaceMetricsUnits, surfaceDecimals).c_str());
             ImGuiUtils::EndPropertyGrid();
         }
 
