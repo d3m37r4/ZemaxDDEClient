@@ -441,7 +441,7 @@ namespace gui {
 
         if (hasPv) {
             ImGui::Spacing();
-            ImGuiUtils::SectionHeader(tr("Worst-section metrics (P-V, RMS, Ra)"));
+            ImGuiUtils::SubSectionHeader(tr("Worst-section metrics (P-V, RMS, Ra)"));
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float sectionLabelWidth = [&]() {
@@ -522,7 +522,7 @@ namespace gui {
         ImGui::EndDisabled();
 
         if (hasMapRms) {
-            ImGuiUtils::SectionHeader(tr("Surface metrics (RMS, Sa)"));
+            ImGuiUtils::SubSectionHeader(tr("Surface metrics (RMS, Sa)"));
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float surfaceLabelWidth = [&]() {

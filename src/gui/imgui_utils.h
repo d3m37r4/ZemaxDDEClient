@@ -662,6 +662,23 @@ namespace ImGuiUtils {
         }
     }
 
+    /// Sub-section header inside an existing SectionHeader: a 2 px accent tick
+    /// ahead of regular text, no band or gradient. Lighter than SectionHeader
+    /// so top-level and nested headings stay distinct.
+    inline void SubSectionHeader(const char* title) {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const float lineHeight = ImGui::GetTextLineHeight();
+        const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_TabSelectedOverline);
+        const float barWidth = DpiScale(2.0f);
+        const float gap = style.ItemInnerSpacing.x;
+        ImGui::GetWindowDrawList()->AddRectFilled(start,
+            ImVec2(start.x + barWidth, start.y + lineHeight),
+            ImGui::GetColorU32(accent), DpiScale(1.0f));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + barWidth + gap, start.y));
+        ImGui::TextUnformatted(title);
+    }
+
     /// Pushes a danger-tinted FrameBg while the field holds a value that was
     /// clamped/snapped on the last edit. Returns true when pushed — the caller
     /// must call ImGui::PopStyleColor() after the input. Colors come from
