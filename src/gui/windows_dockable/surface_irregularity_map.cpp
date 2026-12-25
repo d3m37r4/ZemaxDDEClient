@@ -6,6 +6,7 @@
 
 #include "app/compute/surface_map.h"
 #include "gui/gui.h"
+#include "gui/clipboard_table.h"
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/notifications.h"
@@ -23,10 +24,9 @@ using i18n::trFormatPlural;
 
 namespace gui {
     namespace {
-        std::string formatResultLength(double valueMm, app::services::DisplayUnit unit, int decimals) {
+        std::string formatResultNumber(double valueMm, app::services::DisplayUnit unit, int decimals) {
             const double scale = unitScaleFactor(unit);
-            const char* unitName = displayUnitName(unit);
-            return std::format("{:.{}f} {}", valueMm * scale, decimals, unitName);
+            return std::format("{:.{}f}", valueMm * scale, decimals);
         }
 
         constexpr const char* kRmsHelpText =
@@ -404,6 +404,7 @@ namespace gui {
 
         const bool hasPv = maxPV.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
         const bool hasMapRms = mapRms.has_value() && m_irregularityMapService->m_nominalSurfaceData.isValid();
+        std::vector<gui::clipboard::TableRow> surfaceCopyRows;
 
         if (!maxPV.has_value()) {
             bool canCalculate = m_irregularityMapService->m_nominalSurfaceData.isValid();
@@ -440,6 +441,27 @@ namespace gui {
             ImGui::PopID();
         };
 
+        auto copyTableButton = [&](const char* id, const std::vector<gui::clipboard::TableRow>& rows) {
+            const std::string label = std::string{ICON_FA_COPY " "} + tr("Copy table") + id;
+            if (ImGui::Button(label.c_str())) {
+                const std::string labelHeader = tr("Parameter");
+                const std::string valueHeader = tr("Value");
+                const std::string unitHeader = tr("Units");
+                const std::string text = gui::clipboard::buildTsv(
+                    labelHeader, valueHeader, unitHeader, rows);
+                const std::string html = gui::clipboard::buildHtmlTable(
+                    labelHeader, valueHeader, unitHeader, rows);
+                if (gui::clipboard::copyTableToClipboard(nullptr, html, text)) {
+                    notify::info(tr("Copied to clipboard"));
+                } else {
+                    notify::error(tr("Copy failed"));
+                }
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s", tr("Copy table to clipboard"));
+            }
+        };
+
         if (hasPv) {
             ImGui::Spacing();
             ImGuiUtils::SubSectionHeader(tr("Worst-section metrics (P-V, RMS, Ra)"));
@@ -460,24 +482,30 @@ namespace gui {
                 }
                 return w + cp * 2.0f + helpWidth;
             }();
+            std::vector<gui::clipboard::TableRow> pvCopyRows;
+            auto addPvRow = [&](const std::string& label, const std::string& value,
+                                const std::string& unit, const char* tooltip = nullptr) {
+                pvCopyRows.push_back({label, value, unit});
+                const std::string shown = unit == "°" ? value + unit : value + " " + unit;
+                ImGuiUtils::PropertyGridRow(label.c_str(), shown.c_str(), tooltip);
+            };
             ImGuiUtils::BeginPropertyGrid("##WorstSection", sectionLabelWidth);
             renderUnitRows(state.pvSectionUnits, state.pvSectionDecimals, "PV",
                 "Units used to display P, V, P-V, RMS and Ra values of the section; calculations stay in lens units (mm).");
             const int decimals = std::clamp(state.pvSectionDecimals, 0, 9);
-            ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{:.2f}°", maxPV->angle).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Peak (P)"), formatResultLength(maxPV->peak, state.pvSectionUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Valley (V)"), formatResultLength(maxPV->valley, state.pvSectionUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow("P-V", formatResultLength(maxPV->pv, state.pvSectionUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to nominal)"),
-                formatResultLength(maxPV->rmsNominal, state.pvSectionUnits, decimals).c_str(),
-                tr(kRmsHelpText));
-            ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to mean deviation)"),
-                formatResultLength(maxPV->rmsMean, state.pvSectionUnits, decimals).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Ra (relative to nominal)"),
-                formatResultLength(maxPV->maeNominal, state.pvSectionUnits, decimals).c_str(),
-                tr(kRaHelpText));
-            ImGuiUtils::PropertyGridRow(tr("Ra (relative to mean deviation)"),
-                formatResultLength(maxPV->maeMean, state.pvSectionUnits, decimals).c_str());
+            const std::string pvUnit = displayUnitName(state.pvSectionUnits);
+            addPvRow(tr("Angle"), std::format("{:.2f}", maxPV->angle), "°");
+            addPvRow(tr("Peak (P)"), formatResultNumber(maxPV->peak, state.pvSectionUnits, decimals), pvUnit);
+            addPvRow(tr("Valley (V)"), formatResultNumber(maxPV->valley, state.pvSectionUnits, decimals), pvUnit);
+            addPvRow("P-V", formatResultNumber(maxPV->pv, state.pvSectionUnits, decimals), pvUnit);
+            addPvRow(tr("Section RMS (relative to nominal)"),
+                formatResultNumber(maxPV->rmsNominal, state.pvSectionUnits, decimals), pvUnit, tr(kRmsHelpText));
+            addPvRow(tr("Section RMS (relative to mean deviation)"),
+                formatResultNumber(maxPV->rmsMean, state.pvSectionUnits, decimals), pvUnit);
+            addPvRow(tr("Ra (relative to nominal)"),
+                formatResultNumber(maxPV->maeNominal, state.pvSectionUnits, decimals), pvUnit, tr(kRaHelpText));
+            addPvRow(tr("Ra (relative to mean deviation)"),
+                formatResultNumber(maxPV->maeMean, state.pvSectionUnits, decimals), pvUnit);
             ImGuiUtils::EndPropertyGrid();
             ImGuiUtils::SpacingY(0.25f);
 
@@ -508,6 +536,9 @@ namespace gui {
                 }
                 m_irregularityMapService->m_showWorstSectionDeviation = true;
             }
+
+            ImGui::SameLine();
+            copyTableButton("##copyWorstSectionTable", pvCopyRows);
         }
 
         if (!mapRms.has_value()) {
@@ -541,20 +572,27 @@ namespace gui {
                 }
                 return w + cp * 2.0f + helpWidth;
             }();
+            const std::string surfaceUnit = displayUnitName(state.surfaceMetricsUnits);
+            auto addSurfaceRow = [&](const std::string& label, const std::string& value,
+                                     const char* tooltip = nullptr) {
+                surfaceCopyRows.push_back({label, value, surfaceUnit});
+                const std::string shown = value + " " + surfaceUnit;
+                ImGuiUtils::PropertyGridRow(label.c_str(), shown.c_str(), tooltip);
+            };
             ImGuiUtils::BeginPropertyGrid("##SurfaceMetrics", surfaceLabelWidth);
             renderUnitRows(state.surfaceMetricsUnits, state.surfaceMetricsDecimals, "Surface",
                 "Units used to display RMS and Sa values of the surface; calculations stay in lens units (mm).");
             const int surfaceDecimals = std::clamp(state.surfaceMetricsDecimals, 0, 9);
-            ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->rmsNominal, state.surfaceMetricsUnits, surfaceDecimals).c_str(),
+            addSurfaceRow(tr("Surface RMS (relative to nominal, area-weighted)"),
+                formatResultNumber(mapRms->rmsNominal, state.surfaceMetricsUnits, surfaceDecimals),
                 tr(kRmsHelpText));
-            ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to mean deviation, area-weighted)"),
-                formatResultLength(mapRms->rmsMean, state.surfaceMetricsUnits, surfaceDecimals).c_str());
-            ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->maeNominal, state.surfaceMetricsUnits, surfaceDecimals).c_str(),
+            addSurfaceRow(tr("Surface RMS (relative to mean deviation, area-weighted)"),
+                formatResultNumber(mapRms->rmsMean, state.surfaceMetricsUnits, surfaceDecimals));
+            addSurfaceRow(tr("Surface Sa (relative to nominal, area-weighted)"),
+                formatResultNumber(mapRms->maeNominal, state.surfaceMetricsUnits, surfaceDecimals),
                 tr(kSaHelpText));
-            ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to mean deviation, area-weighted)"),
-                formatResultLength(mapRms->maeMean, state.surfaceMetricsUnits, surfaceDecimals).c_str());
+            addSurfaceRow(tr("Surface Sa (relative to mean deviation, area-weighted)"),
+                formatResultNumber(mapRms->maeMean, state.surfaceMetricsUnits, surfaceDecimals));
             ImGuiUtils::EndPropertyGrid();
         }
 
@@ -570,6 +608,11 @@ namespace gui {
             ImGui::EndDisabled();
 
             ImGui::SameLine();
+
+            if (hasMapRms) {
+                copyTableButton("##copySurfaceMetricsTable", surfaceCopyRows);
+                ImGui::SameLine();
+            }
 
             ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
             const std::string clearAllLabel = std::string{ICON_FA_TRASH " "} + tr("Clear all");

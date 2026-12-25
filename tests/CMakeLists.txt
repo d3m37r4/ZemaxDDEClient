@@ -26,6 +26,7 @@ set(TEST_SOURCES
     test_update_version.cpp
     test_i18n.cpp
     test_locale_pack.cpp
+    test_clipboard_table.cpp
 )
 
 set(TEST_LIB_SOURCES
