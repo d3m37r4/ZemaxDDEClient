@@ -415,10 +415,10 @@ namespace gui {
         }
         ImGui::EndDisabled();
 
-        auto renderUnitRows = [&](app::services::DisplayUnit& units, int& decimals, const char* scope) {
+        auto renderUnitRows = [&](app::services::DisplayUnit& units, int& decimals,
+                                  const char* scope, const char* unitsHelp) {
             ImGui::PushID(scope);
-            ImGuiUtils::PropertyGridControlRow(tr("Result units"),
-                tr("Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm)."),
+            ImGuiUtils::PropertyGridControlRow(tr("Result units"), tr(unitsHelp),
                 [&]() {
                     int unitIndex = static_cast<int>(units);
                     const char* unitNames[] = { "mm", "μm" };
@@ -441,7 +441,7 @@ namespace gui {
 
         if (hasPv) {
             ImGui::Spacing();
-            ImGui::TextUnformatted(tr("Maximum P-V section:"));
+            ImGuiUtils::SectionHeader(tr("Worst-section metrics (P-V, RMS, Ra)"));
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float sectionLabelWidth = [&]() {
@@ -460,7 +460,8 @@ namespace gui {
                 return w + cp * 2.0f + helpWidth;
             }();
             ImGuiUtils::BeginPropertyGrid("##WorstSection", sectionLabelWidth);
-            renderUnitRows(state.pvSectionUnits, state.pvSectionDecimals, "PV");
+            renderUnitRows(state.pvSectionUnits, state.pvSectionDecimals, "PV",
+                "Units used to display P, V, P-V, RMS and Ra values of the section; calculations stay in lens units (mm).");
             const int decimals = std::clamp(state.pvSectionDecimals, 0, 9);
             ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{:.2f}°", maxPV->angle).c_str());
             ImGuiUtils::PropertyGridRow(tr("Peak (P)"), formatResultLength(maxPV->peak, state.pvSectionUnits, decimals).c_str());
@@ -521,7 +522,7 @@ namespace gui {
         ImGui::EndDisabled();
 
         if (hasMapRms) {
-            ImGui::TextUnformatted(tr("Surface metrics:"));
+            ImGuiUtils::SectionHeader(tr("Surface metrics (RMS, Sa)"));
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
             const float surfaceLabelWidth = [&]() {
@@ -539,7 +540,8 @@ namespace gui {
                 return w + cp * 2.0f + helpWidth;
             }();
             ImGuiUtils::BeginPropertyGrid("##SurfaceMetrics", surfaceLabelWidth);
-            renderUnitRows(state.surfaceMetricsUnits, state.surfaceMetricsDecimals, "Surface");
+            renderUnitRows(state.surfaceMetricsUnits, state.surfaceMetricsDecimals, "Surface",
+                "Units used to display RMS and Sa values of the surface; calculations stay in lens units (mm).");
             const int surfaceDecimals = std::clamp(state.surfaceMetricsDecimals, 0, 9);
             ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to nominal, area-weighted)"),
                 formatResultLength(mapRms->rmsNominal, state.surfaceMetricsUnits, surfaceDecimals).c_str(),

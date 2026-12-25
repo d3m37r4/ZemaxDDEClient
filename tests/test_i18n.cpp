@@ -545,7 +545,7 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Find MaxPV",
         "Build the surface map first to run the analysis.",
         "Find RMS",
-        "Maximum P-V section:",
+        "Worst-section metrics (P-V, RMS, Ra)",
         "Peak (P)",
         "Valley (V)",
         "Section RMS (relative to nominal)",
@@ -556,10 +556,11 @@ TEST(ShippedCatalog, DockPanelWave2KeysArePresent) {
         "Surface RMS (relative to mean deviation, area-weighted)",
         "Surface Sa (relative to nominal, area-weighted)",
         "Surface Sa (relative to mean deviation, area-weighted)",
-        "Surface metrics:",
+        "Surface metrics (RMS, Sa)",
         "Result units",
         "Decimals",
-        "Units used to display P, V, P-V, RMS, Ra and Sa values; calculations stay in lens units (mm).",
+        "Units used to display P, V, P-V, RMS and Ra values of the section; calculations stay in lens units (mm).",
+        "Units used to display RMS and Sa values of the surface; calculations stay in lens units (mm).",
         "RMS is the root-mean-square of the deviations d = sag - sag_nominal.\n"
         "Relative to nominal: RMS = sqrt(Σ w·d² / Σ w) — includes the constant offset (piston).\n"
         "Relative to mean deviation: the mean deviation (Σ w·d / Σ w) is subtracted from every d: "
