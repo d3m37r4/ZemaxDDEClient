@@ -441,16 +441,17 @@ namespace gui {
             ImGui::PopID();
         };
 
-        auto copyTableButton = [&](const char* id, const std::vector<gui::clipboard::TableRow>& rows) {
+        auto copyTableButton = [&](const char* id, const std::string& title,
+                                   const std::vector<gui::clipboard::TableRow>& rows) {
             const std::string label = std::string{ICON_FA_COPY " "} + tr("Copy table") + id;
             if (ImGui::Button(label.c_str())) {
                 const std::string labelHeader = tr("Parameter");
                 const std::string valueHeader = tr("Value");
                 const std::string unitHeader = tr("Units");
                 const std::string text = gui::clipboard::buildTsv(
-                    labelHeader, valueHeader, unitHeader, rows);
+                    title, labelHeader, valueHeader, unitHeader, rows);
                 const std::string html = gui::clipboard::buildHtmlTable(
-                    labelHeader, valueHeader, unitHeader, rows);
+                    title, labelHeader, valueHeader, unitHeader, rows);
                 if (gui::clipboard::copyTableToClipboard(nullptr, html, text)) {
                     notify::info(tr("Copied to clipboard"));
                 } else {
@@ -538,7 +539,8 @@ namespace gui {
             }
 
             ImGui::SameLine();
-            copyTableButton("##copyWorstSectionTable", pvCopyRows);
+            copyTableButton("##copyWorstSectionTable",
+                tr("Worst-section metrics (P-V, RMS, Ra)"), pvCopyRows);
         }
 
         if (!mapRms.has_value()) {
@@ -610,7 +612,8 @@ namespace gui {
             ImGui::SameLine();
 
             if (hasMapRms) {
-                copyTableButton("##copySurfaceMetricsTable", surfaceCopyRows);
+                copyTableButton("##copySurfaceMetricsTable",
+                    tr("Surface metrics (RMS, Sa)"), surfaceCopyRows);
                 ImGui::SameLine();
             }
 

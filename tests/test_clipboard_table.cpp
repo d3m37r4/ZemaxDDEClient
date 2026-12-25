@@ -21,11 +21,13 @@ size_t headerOffset(const std::string& payload, const char* key) {
     return static_cast<size_t>(std::stoull(payload.substr(pos + std::char_traits<char>::length(key))));
 }
 
-TEST(ClipboardTable, TsvHasHeadersAndThreeColumns) {
-    const std::string tsv = buildTsv("\xD0\x9F\xD0\xB0\xD1\x80\xD0\xB0\xD0\xBC\xD0\xB5\xD1\x82\xD1\x80",
+TEST(ClipboardTable, TsvHasTitleHeadersAndThreeColumns) {
+    const std::string tsv = buildTsv("Metrics",
+                                     "\xD0\x9F\xD0\xB0\xD1\x80\xD0\xB0\xD0\xBC\xD0\xB5\xD1\x82\xD1\x80",
                                      "\xD0\x97\xD0\xBD\xD0\xB0\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD0\xB5",
                                      "\xD0\x95\xD0\xB4\xD0\xB8\xD0\xBD\xD0\xB8\xD1\x86\xD1\x8B", sampleRows());
     EXPECT_EQ(tsv,
+              "Metrics\n"
               "\xD0\x9F\xD0\xB0\xD1\x80\xD0\xB0\xD0\xBC\xD0\xB5\xD1\x82\xD1\x80\t"
               "\xD0\x97\xD0\xBD\xD0\xB0\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD0\xB5\t"
               "\xD0\x95\xD0\xB4\xD0\xB8\xD0\xBD\xD0\xB8\xD1\x86\xD1\x8B\n"
@@ -33,9 +35,11 @@ TEST(ClipboardTable, TsvHasHeadersAndThreeColumns) {
               "\xD0\x9F\xD0\xB8\xD0\xBA (P)\t0.000331\tmm\n");
 }
 
-TEST(ClipboardTable, HtmlTableHasHeadersAndThreeColumns) {
-    const std::string html = buildHtmlTable("Parameter", "Value", "Units", sampleRows());
+TEST(ClipboardTable, HtmlTableHasTitleHeadersAndThreeColumns) {
+    const std::string html = buildHtmlTable("Metrics", "Parameter", "Value", "Units", sampleRows());
     EXPECT_NE(html.find("<table"), std::string::npos);
+    EXPECT_NE(html.find("<tr><td colspan=\"3\" align=\"left\"><b>Metrics</b></td></tr>"),
+              std::string::npos);
     EXPECT_NE(html.find("<th align=\"left\">Parameter</th>"), std::string::npos);
     EXPECT_NE(html.find("<td>\xD0\xA3\xD0\xB3\xD0\xBE\xD0\xBB</td>"), std::string::npos);
     EXPECT_NE(html.find("<td align=\"right\">0.000331</td><td>mm</td>"), std::string::npos);
@@ -43,7 +47,8 @@ TEST(ClipboardTable, HtmlTableHasHeadersAndThreeColumns) {
 
 TEST(ClipboardTable, HtmlEscapesSpecialCharacters) {
     const std::vector<TableRow> rows = {{"A & <B>", "\"1\"", "x"}};
-    const std::string html = buildHtmlTable("L", "V", "U", rows);
+    const std::string html = buildHtmlTable("T & <t>", "L", "V", "U", rows);
+    EXPECT_NE(html.find("<b>T &amp; &lt;t&gt;</b>"), std::string::npos);
     EXPECT_NE(html.find("<td>A &amp; &lt;B&gt;</td>"), std::string::npos);
     EXPECT_NE(html.find("<td align=\"right\">&quot;1&quot;</td>"), std::string::npos);
 }
@@ -62,9 +67,16 @@ TEST(ClipboardTable, CfHtmlOffsetsAreByteAccurate) {
     EXPECT_EQ(cf.compare(endHtml - 7, 7, "</html>"), 0);
 }
 
-TEST(ClipboardTable, EmptyRowsKeepOnlyHeader) {
-    const std::string tsv = buildTsv("L", "V", "U", {});
-    EXPECT_EQ(tsv, "L\tV\tU\n");
+TEST(ClipboardTable, EmptyRowsKeepTitleAndHeader) {
+    const std::string tsv = buildTsv("T", "L", "V", "U", {});
+    EXPECT_EQ(tsv, "T\nL\tV\tU\n");
+}
+
+TEST(ClipboardTable, EmptyTitleOmitsTitleRow) {
+    EXPECT_EQ(buildTsv("", "L", "V", "U", {}), "L\tV\tU\n");
+    const std::string html = buildHtmlTable("", "L", "V", "U", {});
+    EXPECT_EQ(html.find("<b>"), std::string::npos);
+    EXPECT_NE(html.find("<thead><tr><th align=\"left\">L</th>"), std::string::npos);
 }
 
 } // namespace

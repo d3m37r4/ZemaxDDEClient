@@ -27,9 +27,15 @@ inline std::string htmlEscape(const std::string& text) {
     return out;
 }
 
-inline std::string buildTsv(const std::string& labelHeader, const std::string& valueHeader,
+inline std::string buildTsv(const std::string& title,
+                            const std::string& labelHeader, const std::string& valueHeader,
                             const std::string& unitHeader, const std::vector<TableRow>& rows) {
-    std::string out = labelHeader + "\t" + valueHeader + "\t" + unitHeader + "\n";
+    std::string out;
+    if (!title.empty()) {
+        out += title;
+        out += '\n';
+    }
+    out += labelHeader + "\t" + valueHeader + "\t" + unitHeader + "\n";
     for (const auto& row : rows) {
         out += row.label;
         out += '\t';
@@ -41,9 +47,14 @@ inline std::string buildTsv(const std::string& labelHeader, const std::string& v
     return out;
 }
 
-inline std::string buildHtmlTable(const std::string& labelHeader, const std::string& valueHeader,
+inline std::string buildHtmlTable(const std::string& title,
+                                  const std::string& labelHeader, const std::string& valueHeader,
                                   const std::string& unitHeader, const std::vector<TableRow>& rows) {
-    std::string out = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\"><thead><tr>";
+    std::string out = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\"><thead>";
+    if (!title.empty()) {
+        out += "<tr><td colspan=\"3\" align=\"left\"><b>" + htmlEscape(title) + "</b></td></tr>";
+    }
+    out += "<tr>";
     out += "<th align=\"left\">" + htmlEscape(labelHeader) + "</th>";
     out += "<th align=\"right\">" + htmlEscape(valueHeader) + "</th>";
     out += "<th align=\"left\">" + htmlEscape(unitHeader) + "</th>";
