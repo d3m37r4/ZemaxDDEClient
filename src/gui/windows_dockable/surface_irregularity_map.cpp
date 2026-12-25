@@ -522,6 +522,7 @@ namespace gui {
         ImGui::EndDisabled();
 
         if (hasMapRms) {
+            ImGui::Spacing();
             ImGuiUtils::SubSectionHeader(tr("Surface metrics (RMS, Sa)"));
             const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
                                     + ImGui::GetStyle().ItemInnerSpacing.x;
