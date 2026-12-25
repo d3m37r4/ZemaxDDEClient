@@ -439,8 +439,8 @@ namespace gui {
         if (hasPv) {
             ImGui::Spacing();
             ImGui::TextUnformatted(tr("Maximum P-V section:"));
-            ImGui::SameLine();
-            ImGuiUtils::HelpMarker(tr(kRaHelpText));
+            const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
+                                    + ImGui::GetStyle().ItemInnerSpacing.x;
             const float sectionLabelWidth = [&]() {
                 const char* labels[] = {
                     "Angle", "Peak (P)", "Valley (V)",
@@ -453,7 +453,7 @@ namespace gui {
                 for (const char* label : labels) {
                     w = std::max(w, ImGui::CalcTextSize(tr(label)).x);
                 }
-                return w + cp * 2.0f;
+                return w + cp * 2.0f + helpWidth;
             }();
             ImGuiUtils::BeginPropertyGrid("##WorstSection", sectionLabelWidth);
             ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{:.2f}°", maxPV->angle).c_str());
@@ -461,11 +461,13 @@ namespace gui {
             ImGuiUtils::PropertyGridRow(tr("Valley (V)"), formatResultLength(maxPV->valley, state.resultUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow("P-V", formatResultLength(maxPV->pv, state.resultUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to nominal)"),
-                formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals).c_str());
+                formatResultLength(maxPV->rmsNominal, state.resultUnits, decimals).c_str(),
+                tr(kRmsHelpText));
             ImGuiUtils::PropertyGridRow(tr("Section RMS (relative to mean deviation)"),
                 formatResultLength(maxPV->rmsMean, state.resultUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Ra (relative to nominal)"),
-                formatResultLength(maxPV->maeNominal, state.resultUnits, decimals).c_str());
+                formatResultLength(maxPV->maeNominal, state.resultUnits, decimals).c_str(),
+                tr(kRaHelpText));
             ImGuiUtils::PropertyGridRow(tr("Ra (relative to mean deviation)"),
                 formatResultLength(maxPV->maeMean, state.resultUnits, decimals).c_str());
             ImGuiUtils::EndPropertyGrid();
@@ -511,13 +513,11 @@ namespace gui {
             m_irregularityMapService->calculateMapRms();
         }
         ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGuiUtils::HelpMarker(tr(kRmsHelpText));
 
         if (hasMapRms) {
             ImGui::TextUnformatted(tr("Surface metrics:"));
-            ImGui::SameLine();
-            ImGuiUtils::HelpMarker(tr(kSaHelpText));
+            const float helpWidth = ImGui::CalcTextSize(ICON_FA_CIRCLE_QUESTION).x
+                                    + ImGui::GetStyle().ItemInnerSpacing.x;
             const float surfaceLabelWidth = [&]() {
                 const char* labels[] = {
                     "Surface RMS (relative to nominal, area-weighted)",
@@ -529,15 +529,17 @@ namespace gui {
                 for (const char* label : labels) {
                     w = std::max(w, ImGui::CalcTextSize(tr(label)).x);
                 }
-                return w + cp * 2.0f;
+                return w + cp * 2.0f + helpWidth;
             }();
             ImGuiUtils::BeginPropertyGrid("##SurfaceMetrics", surfaceLabelWidth);
             ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals).c_str());
+                formatResultLength(mapRms->rmsNominal, state.resultUnits, decimals).c_str(),
+                tr(kRmsHelpText));
             ImGuiUtils::PropertyGridRow(tr("Surface RMS (relative to mean deviation, area-weighted)"),
                 formatResultLength(mapRms->rmsMean, state.resultUnits, decimals).c_str());
             ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to nominal, area-weighted)"),
-                formatResultLength(mapRms->maeNominal, state.resultUnits, decimals).c_str());
+                formatResultLength(mapRms->maeNominal, state.resultUnits, decimals).c_str(),
+                tr(kSaHelpText));
             ImGuiUtils::PropertyGridRow(tr("Surface Sa (relative to mean deviation, area-weighted)"),
                 formatResultLength(mapRms->maeMean, state.resultUnits, decimals).c_str());
             ImGuiUtils::EndPropertyGrid();

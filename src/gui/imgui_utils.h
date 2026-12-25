@@ -361,7 +361,8 @@ namespace ImGuiUtils {
     /// double-click or Ctrl+C (while selected) copies the visible value.
     /// The value text is drawn over an empty Selectable so the highlight spans
     /// the whole cell, matching the rest of the UI.
-    inline void PropertyGridRow(const char* label, const char* value) {
+    /// An optional tooltip adds a (?) help marker after the label.
+    inline void PropertyGridRow(const char* label, const char* value, const char* tooltip = nullptr) {
         auto& stack = detail::propertyGridStack();
         // No active table scope (clipped window): skip the row entirely —
         // TableNextRow() would crash on the missing table, see BeginPropertyGrid.
@@ -372,6 +373,10 @@ namespace ImGuiUtils {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::TextUnformatted(label);
+        if (tooltip != nullptr && *tooltip) {
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+            HelpMarker(tooltip);
+        }
         ImGui::TableSetColumnIndex(1);
 
         const char* text = value ? value : "";
