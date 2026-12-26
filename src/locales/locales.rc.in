@@ -1,0 +1,4 @@
+// Embedded locale catalogs, unpacked to the config directory on the first
+// run (src/i18n/locale_pack.cpp). The resource name must match
+// i18n::resourceName(): "LOCALE_" + uppercased language code.
+LOCALE_RU RCDATA "@CMAKE_SOURCE_DIR@/src/locales/ru.json"

@@ -8,6 +8,7 @@
 #include "imgui_internal.h"
 #include "gui/theme_manager.h"
 #include "gui/notifications.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 
 namespace ImGuiUtils {
@@ -48,11 +49,13 @@ namespace ImGuiUtils {
     /// it matches the scope the toolbar menu writes from and the plot consumer
     /// reads at window scope - GetID() would hash into two different IDs).
     /// kPlotRequestReset (1) -> refit the axes on the click frame;
-    /// kPlotRequestCopy (2) -> copy the plot series to the clipboard as CSV.
-    /// kPlotRequestSaveImage (3) -> open a save dialog for the plot frame.
+    /// kPlotRequestCopy (2) -> copy the plot series to the clipboard as CSV;
+    /// kPlotRequestSaveImage (3) -> open a save dialog for the plot frame;
+    /// kPlotRequestCopyImage (4) -> copy the rendered plot image to the clipboard.
     inline constexpr int kPlotRequestReset = 1;
     inline constexpr int kPlotRequestCopy = 2;
     inline constexpr int kPlotRequestSaveImage = 3;
+    inline constexpr int kPlotRequestCopyImage = 4;
 
     inline ImGuiID PlotRequestFlagId() {
         return ImHashStr("PlotRequest");
@@ -65,8 +68,10 @@ namespace ImGuiUtils {
         return &ImGui::GetCurrentWindow()->StateStorage;
     }
 
-    inline void SetPlotRequest(int value) {
-        PlotStorage()->SetInt(PlotRequestFlagId(), value);
+    /// Explicit host storage matters inside an overflow popup menu: the
+    /// current window there is the popup, not the plot window.
+    inline void SetPlotRequest(int value, ImGuiStorage* storage = nullptr) {
+        (storage ? storage : PlotStorage())->SetInt(PlotRequestFlagId(), value);
     }
 
     inline int ConsumePlotRequest() {
@@ -77,6 +82,60 @@ namespace ImGuiUtils {
         return value;
     }
 
+    /// Height reserved under a plot for its caption line (text line plus
+    /// symmetric top/bottom air inside the plot card).
+    inline float PlotCaptionHeight() {
+        return ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y * 2.0f;
+    }
+
+    /// Total size the plot card (plot widget + caption strip) would occupy,
+    /// resolving negative "fill the available area" components like ImGui does.
+    inline ImVec2 PlotTotalSize(const ImVec2& size) {
+        ImVec2 out = size;
+        if (out.x < 0.0f || out.y < 0.0f) {
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            if (out.x < 0.0f) out.x = std::max(4.0f, avail.x + out.x);
+            if (out.y < 0.0f) out.y = std::max(4.0f, avail.y + out.y);
+        }
+        return out;
+    }
+
+    /// Shrinks the requested plot height so the caption below the X axis stays
+    /// inside the same card and in the export crop.
+    inline ImVec2 PlotSizeWithCaption(const ImVec2& size) {
+        ImVec2 out = PlotTotalSize(size);
+        out.y = std::max(1.0f, out.y - PlotCaptionHeight());
+        return out;
+    }
+
+    /// Draws the shared card background (matching the plot frame colors) that
+    /// covers both the plot and the caption strip, so the caption does not sit
+    /// on a contrasting window-background band.
+    inline void DrawPlotCard(const ImVec2& pos, const ImVec2& size) {
+        const ImVec2 max(pos.x + size.x, pos.y + size.y);
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            pos, max, ImGui::GetColorU32(ImGuiCol_FrameBg), ImGui::GetStyle().FrameRounding);
+        const float borderSize = ImGui::GetStyle().FrameBorderSize;
+        if (borderSize > 0.0f) {
+            ImGui::GetWindowDrawList()->AddRect(
+                pos, max, ImGui::GetColorU32(ImGuiCol_Border),
+                ImGui::GetStyle().FrameRounding, ImDrawFlags_None, borderSize);
+        }
+    }
+
+    /// Draws the plot caption centered below the plot frame (same card) and
+    /// returns the full card rect used by the plot image export.
+    inline void DrawPlotCaption(const char* caption, const ImVec2& framePos, const ImVec2& frameSize,
+                                ImVec2& outPos, ImVec2& outSize) {
+        outPos = framePos;
+        outSize = ImVec2(frameSize.x, frameSize.y + PlotCaptionHeight());
+        if (!caption || !*caption) return;
+        const float textWidth = ImGui::CalcTextSize(caption).x;
+        const ImVec2 textPos(framePos.x + std::max(0.0f, (frameSize.x - textWidth) * 0.5f),
+                             framePos.y + frameSize.y + ImGui::GetStyle().ItemSpacing.y);
+        ImGui::GetWindowDrawList()->AddText(textPos, ImGui::GetColorU32(ImGuiCol_Text), caption);
+    }
+
     /// Menu-bar item "Reset Zoom" for the detached-plot toolbar; records a
     /// one-shot fit request for the current window. The toolbar and the
     /// detached plot render into one ImGui window even though they belong to
@@ -84,17 +143,37 @@ namespace ImGuiUtils {
     /// request without flag plumbing. The same-frame consumer applies the
     /// result to the first plot the window creates (ImPlot::SetNextAxesToFit
     /// before 2D BeginPlot, Always-cond Setup calls inside 3D BeginPlot).
-    inline void ResetZoomMenuItem() {
-        if (ImGui::MenuItem(ICON_FA_EXPAND " Reset Zoom")) {
-            SetPlotRequest(kPlotRequestReset);
+    inline std::string ResetZoomMenuLabel() {
+        return std::string{ICON_FA_EXPAND " "} + i18n::tr("Reset Zoom");
+    }
+
+    inline std::string CopyDataMenuLabel() {
+        return std::string{ICON_FA_COPY " "} + i18n::tr("Copy Data");
+    }
+
+    inline std::string SaveImageMenuLabel() {
+        return std::string{ICON_FA_IMAGE " "} + i18n::tr("Save Image");
+    }
+
+    inline std::string CopyImageMenuLabel() {
+        return std::string{ICON_FA_CLIPBOARD " "} + i18n::tr("Copy Image");
+    }
+
+    inline void ResetZoomMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(ResetZoomMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestReset, storage);
         }
     }
 
-    /// Menu-bar item "Copy Data" for the detached-plot toolbar; records a
-    /// one-shot copy request. The plot consumer turns it into clipboard text.
-    inline void CopyDataMenuItem() {
-        if (ImGui::MenuItem(ICON_FA_COPY " Copy Data")) {
-            SetPlotRequest(kPlotRequestCopy);
+    inline void CopyDataMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(CopyDataMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestCopy, storage);
+        }
+    }
+
+    inline void CopyImageMenuItem(ImGuiStorage* storage = nullptr) {
+        if (ImGui::MenuItem(CopyImageMenuLabel().c_str())) {
+            SetPlotRequest(kPlotRequestCopyImage, storage);
         }
     }
 
@@ -130,17 +209,19 @@ namespace ImGuiUtils {
     /// (the file format is picked in the native save dialog). Width/height
     /// default to the plot size; "Lock aspect" keeps the on-screen ratio.
     ///
-    /// Every key targets the HOST window's storage, captured before
-    /// BeginMenu(): a menu is a popup window with its own ImGuiStorage, so
-    /// ImGui::GetStateStorage() inside it would never reach the plot consumer.
-    inline void SaveImageMenu() {
-        ImGuiStorage* storage = PlotStorage();
+    /// Every key targets the HOST window's storage, captured before the menu
+    /// opens: a menu/popup has its own ImGuiStorage, so a lookup inside it
+    /// would never reach the plot consumer. The overflow toolbar passes the
+    /// host storage explicitly.
+    inline void SaveImageMenu(ImGuiStorage* targetStorage = nullptr) {
+        ImGuiStorage* storage = targetStorage ? targetStorage : PlotStorage();
         const float frameWidth = storage->GetFloat(PlotStorageKey("PlotFrameWidth"), 0.0f);
         const float frameHeight = storage->GetFloat(PlotStorageKey("PlotFrameHeight"), 0.0f);
         const int fallbackWidth = frameWidth > 0.0f ? static_cast<int>(frameWidth) : 1280;
         const int fallbackHeight = frameHeight > 0.0f ? static_cast<int>(frameHeight) : 720;
 
-        if (!ImGui::BeginMenu(ICON_FA_IMAGE " Save Image")) return;
+        const std::string menuLabel = SaveImageMenuLabel();
+        if (!ImGui::BeginMenu(menuLabel.c_str())) return;
 
         int width = storage->GetInt(PlotStorageKey("PlotExportWidth"), fallbackWidth);
         int height = storage->GetInt(PlotStorageKey("PlotExportHeight"), fallbackHeight);
@@ -152,7 +233,7 @@ namespace ImGuiUtils {
         const ImGuiStyle& style = ImGui::GetStyle();
         const float fieldWidth = ImGui::CalcTextSize("8192").x + style.FramePadding.x * 2.0f +
                                  style.ItemInnerSpacing.x;
-        ImGui::TextUnformatted("Resolution");
+        ImGui::TextUnformatted(i18n::tr("Resolution"));
         ImGui::SetNextItemWidth(fieldWidth);
         const bool widthEdited = ImGui::InputInt("##ExportWidth", &width, 0, 0);
         ImGui::SameLine();
@@ -174,20 +255,20 @@ namespace ImGuiUtils {
                     static_cast<double>(height) * frameWidth / frameHeight)), 16, 8192);
             }
         }
-        ImGui::Checkbox("Lock aspect", &lockAspect);
+        ImGui::Checkbox(i18n::tr("Lock aspect"), &lockAspect);
 
         storage->SetInt(PlotStorageKey("PlotExportWidth"), width);
         storage->SetInt(PlotStorageKey("PlotExportHeight"), height);
         storage->SetBool(PlotStorageKey("PlotExportLockAspect"), lockAspect);
 
-        if (ImGui::Selectable("Reset to plot size", false,
+        if (ImGui::Selectable(i18n::tr("Reset to plot size"), false,
                               ImGuiSelectableFlags_DontClosePopups)) {
             storage->SetInt(PlotStorageKey("PlotExportWidth"), fallbackWidth);
             storage->SetInt(PlotStorageKey("PlotExportHeight"), fallbackHeight);
         }
 
         ImGui::Separator();
-        if (ImGui::MenuItem("Save image as...")) {
+        if (ImGui::MenuItem(i18n::tr("Save image as..."))) {
             storage->SetInt(PlotRequestFlagId(), kPlotRequestSaveImage);
         }
         ImGui::EndMenu();
@@ -292,7 +373,8 @@ namespace ImGuiUtils {
     /// double-click or Ctrl+C (while selected) copies the visible value.
     /// The value text is drawn over an empty Selectable so the highlight spans
     /// the whole cell, matching the rest of the UI.
-    inline void PropertyGridRow(const char* label, const char* value) {
+    /// An optional tooltip adds a (?) help marker after the label.
+    inline void PropertyGridRow(const char* label, const char* value, const char* tooltip = nullptr) {
         auto& stack = detail::propertyGridStack();
         // No active table scope (clipped window): skip the row entirely —
         // TableNextRow() would crash on the missing table, see BeginPropertyGrid.
@@ -303,6 +385,10 @@ namespace ImGuiUtils {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::TextUnformatted(label);
+        if (tooltip != nullptr && *tooltip) {
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+            HelpMarker(tooltip);
+        }
         ImGui::TableSetColumnIndex(1);
 
         const char* text = value ? value : "";
@@ -338,7 +424,6 @@ namespace ImGuiUtils {
         }
         if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && *text) {
             ImGui::SetClipboardText(text);
-            ImGui::SetTooltip("Copied");
             gui::notify::copied(label);
         }
         if (selected && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
@@ -346,6 +431,28 @@ namespace ImGuiUtils {
             ImGui::SetClipboardText(text);
             gui::notify::copied(label);
         }
+        ImGui::PopID();
+    }
+
+    /// Two-column row whose value cell hosts a custom widget (for example a
+    /// combo box) instead of selectable text. An optional tooltip adds a (?)
+    /// help marker after the label.
+    template <typename DrawWidget>
+    inline void PropertyGridControlRow(const char* label, const char* tooltip, DrawWidget&& drawWidget) {
+        auto& stack = detail::propertyGridStack();
+        if (stack.empty() || !stack.back().active) return;
+        const int rowIndex = stack.back().nextRow++;
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(label);
+        if (tooltip != nullptr && *tooltip) {
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+            HelpMarker(tooltip);
+        }
+        ImGui::TableSetColumnIndex(1);
+        ImGui::PushID(rowIndex);
+        drawWidget();
         ImGui::PopID();
     }
 
@@ -567,6 +674,23 @@ namespace ImGuiUtils {
         }
     }
 
+    /// Sub-section header inside an existing SectionHeader: a 2 px accent tick
+    /// ahead of regular text, no band or gradient. Lighter than SectionHeader
+    /// so top-level and nested headings stay distinct.
+    inline void SubSectionHeader(const char* title) {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const float lineHeight = ImGui::GetTextLineHeight();
+        const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_TabSelectedOverline);
+        const float barWidth = DpiScale(2.0f);
+        const float gap = style.ItemInnerSpacing.x;
+        ImGui::GetWindowDrawList()->AddRectFilled(start,
+            ImVec2(start.x + barWidth, start.y + lineHeight),
+            ImGui::GetColorU32(accent), DpiScale(1.0f));
+        ImGui::SetCursorScreenPos(ImVec2(start.x + barWidth + gap, start.y));
+        ImGui::TextUnformatted(title);
+    }
+
     /// Pushes a danger-tinted FrameBg while the field holds a value that was
     /// clamped/snapped on the last edit. Returns true when pushed — the caller
     /// must call ImGui::PopStyleColor() after the input. Colors come from
@@ -647,15 +771,15 @@ namespace ImGuiUtils {
     /// @param labelWithId  Visible icon + unique ID, e.g. ICON_FA_COPY "##copy_x".
     /// @return true when clicked.
     inline bool CopyButton(const char* labelWithId, const char* text,
-                           const char* tooltip = "Copy to clipboard") {
+                           const char* tooltip = nullptr) {
         ImGui::BeginDisabled(!text || !*text);
         const bool clicked = ImGui::Button(labelWithId);
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("%s", tooltip);
+            ImGui::SetTooltip("%s", tooltip ? tooltip : i18n::tr("Copy to clipboard"));
         if (clicked && text && *text) {
             ImGui::SetClipboardText(text);
-            gui::notify::info("Copied to clipboard");
+            gui::notify::info(i18n::tr("Copied to clipboard"));
         }
         return clicked;
     }

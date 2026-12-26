@@ -9,8 +9,13 @@
 #include "gui/imgui_utils.h"
 #include "gui/notifications.h"
 #include "gui/windows_dockable/calc_form_common.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "lib/imgui/imgui.h"
+
+using i18n::tr;
+using i18n::trFormat;
+using i18n::trFormatPlural;
 
 namespace gui {
     void GuiManager::renderSurfaceProfileInspector() {
@@ -32,11 +37,13 @@ namespace gui {
             "Type", "Semi-diameter", "Diameter"
         };
         float maxLabelWidth = 0.0f;
+        // Measure the translated labels: a Russian one can be wider and would
+        // clip in the fixed label column.
         for (auto* l : dataLabels)
-            maxLabelWidth = std::max(maxLabelWidth, ImGui::CalcTextSize(l).x);
+            maxLabelWidth = std::max(maxLabelWidth, ImGui::CalcTextSize(tr(l)).x);
         maxLabelWidth += cp * 2.0f;
 
-        ImGuiUtils::SectionHeader("Nominal surface parameters");
+        ImGuiUtils::SectionHeader(tr("Nominal surface parameters"));
         forms::RenderFrozenHint(m_profileService->getNominalCalcSlot(), hdrActiveIdx);
         ImGui::BeginChild(
             "NominalSurfaceContent",
@@ -49,13 +56,13 @@ namespace gui {
 
             if (nominal.isValid() && nominal.id == state.nominalSurfaceIndex) {
                 ImGuiUtils::BeginPropertyGrid("##NominalData", maxLabelWidth);
-                ImGuiUtils::PropertyGridRow("Optical system", nominal.fileName.c_str());
-                ImGuiUtils::PropertyGridRow("Surface", std::to_string(nominal.id).c_str());
-                ImGuiUtils::PropertyGridRow("Sampling", std::to_string(nominal.sampling).c_str());
-                ImGuiUtils::PropertyGridRow("Angle", std::format("{}°", nominal.angle).c_str());
-                ImGuiUtils::PropertyGridRow("Type", nominal.type.c_str());
-                ImGuiUtils::PropertyGridRow("Semi-diameter", std::format("{:.3f} {}", nominal.semiDiameter, getUnitString(nominal.units)).c_str());
-                ImGuiUtils::PropertyGridRow("Diameter", std::format("{:.3f} {}", nominal.diameter(), getUnitString(nominal.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Optical system"), nominal.fileName.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Surface"), std::to_string(nominal.id).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Sampling"), std::to_string(nominal.sampling).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{}°", nominal.angle).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Type"), nominal.type.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Semi-diameter"), std::format("{:.3f} {}", nominal.semiDiameter, getUnitString(nominal.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Diameter"), std::format("{:.3f} {}", nominal.diameter(), getUnitString(nominal.units)).c_str());
                 ImGuiUtils::EndPropertyGrid();
 
                 int nominalCalcSlotV = m_profileService->getNominalCalcSlot();
@@ -64,8 +71,9 @@ namespace gui {
                 ImGui::BeginDisabled(nominalFrozenV);
                 forms::RenderCalcBanner(TaskSource::NominalSurfaceProfile, "Nominal Profile", m_uiOpMonitor, sem.warning);
                 if (nominalFrozenV) {
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        nominalCalcSlotV);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", nominalCalcSlotV);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
                 ImGui::EndDisabled();
 
@@ -73,20 +81,23 @@ namespace gui {
                 // buttons stays the same whatever they show.
                 ImGuiUtils::SpacingY(0.25f);
 
-                if (ImGui::Button(ICON_FA_FILE_EXPORT " Export TXT")) {
+                const std::string exportLabel = std::string{ICON_FA_FILE_EXPORT " "} + tr("Export TXT");
+                if (ImGui::Button(exportLabel.c_str())) {
                     m_profileService->saveCrossSectionToFile(nominal);
                 }
 
                 ImGui::SameLine();
 
-                if (ImGui::Button(ICON_FA_CHART_LINE " Show profile graphic")) {
+                const std::string showLabel = std::string{ICON_FA_CHART_LINE " "} + tr("Show profile graphic");
+                if (ImGui::Button(showLabel.c_str())) {
                     m_profileService->m_showNominalProfileWindow = true;
                 }
 
                 ImGui::SameLine();
 
                 ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-                if (ImGui::Button(ICON_FA_TRASH " Clear data")) {
+                const std::string clearLabel = std::string{ICON_FA_TRASH " "} + tr("Clear data");
+                if (ImGui::Button(clearLabel.c_str())) {
                     m_profileService->m_showNominalProfileWindow = false;
                     nominal.clear();
                 }
@@ -131,8 +142,9 @@ namespace gui {
 
                 if (nominalFrozen) {
                     forms::RenderCalcBanner(form, m_uiOpMonitor, sem.warning);
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        nominalCalcSlot);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", nominalCalcSlot);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
 
                 ImGui::EndDisabled();
@@ -146,7 +158,9 @@ namespace gui {
                 ImGuiUtils::SpacingY(0.35f);
 
                 ImGui::BeginDisabled(!isDDEInitialized() || nominalCalculating);
-                if (ImGui::Button(ICON_FA_COPY " Copy toleranced surface settings")) {
+                const std::string copyLabel =
+                    std::string{ICON_FA_COPY " "} + tr("Copy toleranced surface settings");
+                if (ImGui::Button(copyLabel.c_str())) {
                     state.nominalSampling = state.tolerancedSampling;
                     state.nominalAngle = state.tolerancedAngle;
                 }
@@ -169,8 +183,11 @@ namespace gui {
                                 nominal.sampling = result.sampling;
                                 nominal.angle = result.angle;
                                 nominal.sagDataPoints = result.sagDataPoints;
-                                notify::success(std::format("Nominal profile ready: {} points",
-                                                            nominal.sagDataPoints.size()));
+                                const auto pointCount = static_cast<long long>(nominal.sagDataPoints.size());
+                            notify::success(trFormatPlural(pointCount,
+                                "Nominal profile ready: {} point",
+                                "Nominal profile ready: {} points",
+                                pointCount));
                             };
                             m_profileService->startCalculation(state.nominalSurfaceIndex, state.nominalSampling, state.nominalAngle, TaskSource::NominalSurfaceProfile);
                         }
@@ -186,7 +203,7 @@ namespace gui {
         ImGuiUtils::SpacingY(0.5f);
         ImGui::EndChild();
 
-        ImGuiUtils::SectionHeader("Toleranced surface parameters");
+        ImGuiUtils::SectionHeader(tr("Toleranced surface parameters"));
         forms::RenderFrozenHint(m_profileService->getTolerancedCalcSlot(), hdrActiveIdx);
         ImGui::BeginChild(
             "TolerancedSurfaceContent",
@@ -199,13 +216,13 @@ namespace gui {
 
             if (toleranced.isValid() && toleranced.id == state.tolerancedSurfaceIndex) {
                 ImGuiUtils::BeginPropertyGrid("##TolerancedData", maxLabelWidth);
-                ImGuiUtils::PropertyGridRow("Optical system", toleranced.fileName.c_str());
-                ImGuiUtils::PropertyGridRow("Surface", std::to_string(toleranced.id).c_str());
-                ImGuiUtils::PropertyGridRow("Sampling", std::to_string(toleranced.sampling).c_str());
-                ImGuiUtils::PropertyGridRow("Angle", std::format("{}°", toleranced.angle).c_str());
-                ImGuiUtils::PropertyGridRow("Type", toleranced.type.c_str());
-                ImGuiUtils::PropertyGridRow("Semi-diameter", std::format("{:.3f} {}", toleranced.semiDiameter, getUnitString(toleranced.units)).c_str());
-                ImGuiUtils::PropertyGridRow("Diameter", std::format("{:.3f} {}", toleranced.diameter(), getUnitString(toleranced.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Optical system"), toleranced.fileName.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Surface"), std::to_string(toleranced.id).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Sampling"), std::to_string(toleranced.sampling).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Angle"), std::format("{}°", toleranced.angle).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Type"), toleranced.type.c_str());
+                ImGuiUtils::PropertyGridRow(tr("Semi-diameter"), std::format("{:.3f} {}", toleranced.semiDiameter, getUnitString(toleranced.units)).c_str());
+                ImGuiUtils::PropertyGridRow(tr("Diameter"), std::format("{:.3f} {}", toleranced.diameter(), getUnitString(toleranced.units)).c_str());
                 ImGuiUtils::EndPropertyGrid();
 
                 int tolerancedCalcSlotV = m_profileService->getTolerancedCalcSlot();
@@ -214,8 +231,9 @@ namespace gui {
                 ImGui::BeginDisabled(tolerancedFrozenV);
                 forms::RenderCalcBanner(TaskSource::TolerancedSurfaceProfile, "Toleranced Profile", m_uiOpMonitor, sem.warning);
                 if (tolerancedFrozenV) {
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        tolerancedCalcSlotV);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", tolerancedCalcSlotV);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
                 ImGui::EndDisabled();
 
@@ -223,20 +241,23 @@ namespace gui {
                 // buttons stays the same whatever they show.
                 ImGuiUtils::SpacingY(0.25f);
 
-                if (ImGui::Button(ICON_FA_FILE_EXPORT " Export TXT")) {
+                const std::string exportLabel = std::string{ICON_FA_FILE_EXPORT " "} + tr("Export TXT");
+                if (ImGui::Button(exportLabel.c_str())) {
                     m_profileService->saveCrossSectionToFile(toleranced);
                 }
 
                 ImGui::SameLine();
 
-                if (ImGui::Button(ICON_FA_CHART_LINE " Show profile graphic")) {
+                const std::string showLabel = std::string{ICON_FA_CHART_LINE " "} + tr("Show profile graphic");
+                if (ImGui::Button(showLabel.c_str())) {
                     m_profileService->m_showTolerancedProfileWindow = true;
                 }
 
                 ImGui::SameLine();
 
                 ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
-                if (ImGui::Button(ICON_FA_TRASH " Clear data")) {
+                const std::string clearLabel = std::string{ICON_FA_TRASH " "} + tr("Clear data");
+                if (ImGui::Button(clearLabel.c_str())) {
                     m_profileService->m_showTolerancedProfileWindow = false;
                     toleranced.clear();
                 }
@@ -281,8 +302,9 @@ namespace gui {
 
                 if (tolerancedFrozen) {
                     forms::RenderCalcBanner(form, m_uiOpMonitor, sem.warning);
-                    ImGui::TextColored(sem.warning, "Frozen on slot %d: switch target (F6) or Cancel below.",
-                        tolerancedCalcSlot);
+                    const std::string frozen = trFormat(
+                        "Frozen on slot {}: switch target (F6) or Cancel below.", tolerancedCalcSlot);
+                    ImGui::TextColored(sem.warning, "%s", frozen.c_str());
                 }
 
                 ImGui::EndDisabled();
@@ -296,7 +318,9 @@ namespace gui {
                 ImGuiUtils::SpacingY(0.35f);
 
                 ImGui::BeginDisabled(!isDDEInitialized() || tolerancedCalculating);
-                if (ImGui::Button(ICON_FA_COPY " Copy nominal surface settings")) {
+                const std::string copyLabel =
+                    std::string{ICON_FA_COPY " "} + tr("Copy nominal surface settings");
+                if (ImGui::Button(copyLabel.c_str())) {
                     state.tolerancedSampling = state.nominalSampling;
                     state.tolerancedAngle = state.nominalAngle;
                 }
@@ -319,8 +343,11 @@ namespace gui {
                                 toleranced.sampling = result.sampling;
                                 toleranced.angle = result.angle;
                                 toleranced.sagDataPoints = result.sagDataPoints;
-                                notify::success(std::format("Toleranced profile ready: {} points",
-                                                            toleranced.sagDataPoints.size()));
+                                const auto pointCount = static_cast<long long>(toleranced.sagDataPoints.size());
+                                notify::success(trFormatPlural(pointCount,
+                                    "Toleranced profile ready: {} point",
+                                    "Toleranced profile ready: {} points",
+                                    pointCount));
                             };
                             m_profileService->startCalculation(state.tolerancedSurfaceIndex, state.tolerancedSampling, state.tolerancedAngle, TaskSource::TolerancedSurfaceProfile);
                         }
@@ -337,19 +364,23 @@ namespace gui {
         ImGui::EndChild();
 
         if (nominal.isValid() && toleranced.isValid()) {
-            ImGuiUtils::SectionHeader("Surface profile analysis results");
+            ImGuiUtils::SectionHeader(tr("Surface profile analysis results"));
             // Same air under the bar as the property grids give their rows
             // (CellPadding.y): this section opens with buttons, which would
             // otherwise sit twice as close to the bar.
             ImGui::Dummy(ImVec2(0.0f, ImGui::GetStyle().CellPadding.y));
 
-            if (ImGui::Button(ICON_FA_CHART_LINE " Show comparison graphic")) {
+            const std::string compareLabel =
+                std::string{ICON_FA_CHART_LINE " "} + tr("Show comparison graphic");
+            if (ImGui::Button(compareLabel.c_str())) {
                 m_profileService->m_showComparisonProfileWindow = true;
             }
 
             ImGui::SameLine();
 
-            if (ImGui::Button(ICON_FA_CHART_LINE " Show deviation graphic")) {
+            const std::string deviationLabel =
+                std::string{ICON_FA_CHART_LINE " "} + tr("Show deviation graphic");
+            if (ImGui::Button(deviationLabel.c_str())) {
                 m_profileService->m_showDeviationProfileWindow = true;
             }
         }

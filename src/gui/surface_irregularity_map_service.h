@@ -14,8 +14,10 @@ namespace gui {
 
             void setSettingsManager(SettingsManager* mgr) noexcept { m_settingsManager = mgr; }
 
-            void renderSurfacePlotLines(const ImVec2& size);
-            void renderDeviationSurfacePlotLines(const ImVec2& size);
+            void renderSurfacePlotLines(const ImVec2& size, const app::services::AxisUnits& units,
+                                        const char* caption);
+            void renderDeviationSurfacePlotLines(const ImVec2& size, const app::services::AxisUnits& units,
+                                                 const char* caption);
 
             app::models::OpticalSystemData m_frozenNominalOpticalSystem;
             app::models::OpticalSystemData m_frozenMapOpticalSystem;

@@ -28,6 +28,7 @@ TEST(SettingsDefaults, AllFieldsMatchExpected) {
     EXPECT_TRUE(s.general.showWelcomeOnStartup);
     EXPECT_TRUE(s.logging.showLogsOnStartup);
     EXPECT_EQ(s.appearance.themeMode, ThemeMode::System);
+    EXPECT_EQ(s.appearance.language, Language::Auto);
     EXPECT_FLOAT_EQ(s.appearance.fontScale, 1.0f);
     EXPECT_EQ(s.dde.connectionTimeoutMs, 5000);
     EXPECT_EQ(s.dde.maxRetryCount, 3);
@@ -53,6 +54,7 @@ TEST(SettingsReset, RestoresDefaults) {
     AppSettings s;
     s.dde.connectionTimeoutMs = 9999;
     s.appearance.themeMode = ThemeMode::Light;
+    s.appearance.language = Language::Russian;
     s.appearance.fontScale = 1.5f;
     s.plot.lineWeight = 2.5f;
 
@@ -60,6 +62,7 @@ TEST(SettingsReset, RestoresDefaults) {
 
     EXPECT_EQ(s.dde.connectionTimeoutMs, 5000);
     EXPECT_EQ(s.appearance.themeMode, ThemeMode::System);
+    EXPECT_EQ(s.appearance.language, Language::Auto);
     EXPECT_FLOAT_EQ(s.appearance.fontScale, 1.0f);
     EXPECT_FLOAT_EQ(s.plot.lineWeight, 1.0f);
 }
@@ -74,6 +77,34 @@ TEST(ThemeModeRoundtrip, LightDarkSystem) {
 TEST(ThemeModeFromString, InvalidReturnsSystem) {
     EXPECT_EQ(themeModeFromString("invalid"), ThemeMode::System);
     EXPECT_EQ(themeModeFromString(""), ThemeMode::System);
+}
+
+TEST(LanguageRoundtrip, AutoEnglishRussian) {
+    EXPECT_EQ(languageFromString(languageToString(Language::Auto)),    Language::Auto);
+    EXPECT_EQ(languageFromString(languageToString(Language::English)), Language::English);
+    EXPECT_EQ(languageFromString(languageToString(Language::Russian)), Language::Russian);
+}
+
+TEST(LanguageFromString, InvalidReturnsAuto) {
+    EXPECT_EQ(languageFromString("invalid"), Language::Auto);
+    EXPECT_EQ(languageFromString(""), Language::Auto);
+    EXPECT_EQ(languageFromString("EN"), Language::Auto);
+}
+
+// Auto follows the OS locale: only ru* locales select Russian, everything
+// else (including an unknown locale) falls back to English; an explicit
+// choice always wins over the locale.
+TEST(ResolveLanguage, AutoMapsLocale) {
+    EXPECT_EQ(resolveLanguage(Language::Auto, "ru-RU"), Language::Russian);
+    EXPECT_EQ(resolveLanguage(Language::Auto, "ru"),    Language::Russian);
+    EXPECT_EQ(resolveLanguage(Language::Auto, "en-US"), Language::English);
+    EXPECT_EQ(resolveLanguage(Language::Auto, "de-DE"), Language::English);
+    EXPECT_EQ(resolveLanguage(Language::Auto, ""),      Language::English);
+}
+
+TEST(ResolveLanguage, ExplicitChoiceWins) {
+    EXPECT_EQ(resolveLanguage(Language::English, "ru-RU"), Language::English);
+    EXPECT_EQ(resolveLanguage(Language::Russian, "en-US"), Language::Russian);
 }
 
 TEST(UpdateChannelRoundtrip, StableBeta) {
@@ -94,6 +125,7 @@ TEST(SettingsLoadSave, RoundtripPreservesValues) {
     s.dde.connectionTimeoutMs = 7777;
     s.dde.getRefreshTimeoutMs = 2222;
     s.appearance.themeMode = ThemeMode::Dark;
+    s.appearance.language = Language::Russian;
     s.appearance.fontScale = 1.25f;
     s.plot.lineWeight = 2.0f;
     s.updates.channel = UpdateChannel::Beta;
@@ -107,6 +139,7 @@ TEST(SettingsLoadSave, RoundtripPreservesValues) {
     EXPECT_EQ(loaded.dde.connectionTimeoutMs, 7777);
     EXPECT_EQ(loaded.dde.getRefreshTimeoutMs, 2222);
     EXPECT_EQ(loaded.appearance.themeMode, ThemeMode::Dark);
+    EXPECT_EQ(loaded.appearance.language, Language::Russian);
     EXPECT_FLOAT_EQ(loaded.appearance.fontScale, 1.25f);
     EXPECT_FLOAT_EQ(loaded.plot.lineWeight, 2.0f);
     EXPECT_EQ(loaded.updates.channel, UpdateChannel::Beta);
@@ -329,6 +362,107 @@ TEST(SettingsLoad, FontScaleWrongTypeIsTolerated) {
     std::string err;
     EXPECT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
     EXPECT_FLOAT_EQ(s.appearance.fontScale, 1.0f);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, LanguageFromStringValueLoaded) {
+    std::string path = tmpPath("_settings_lang_ru.json");
+    writeFile(path, R"({"version": 1, "appearance": {"language": "ru"}})");
+
+    AppSettings s;
+    std::string err;
+    ASSERT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_EQ(s.appearance.language, Language::Russian);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, LanguageInvalidValueFallsBackToAuto) {
+    std::string path = tmpPath("_settings_lang_bad.json");
+    writeFile(path, R"({"version": 1, "appearance": {"language": "french"}})");
+
+    AppSettings s;
+    std::string err;
+    ASSERT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_EQ(s.appearance.language, Language::Auto);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, LanguageMissingKeepsAuto) {
+    // A file written before the field existed: language stays Auto.
+    std::string path = tmpPath("_settings_lang_missing.json");
+    writeFile(path, R"({"version": 1, "appearance": {"themeMode": "dark"}})");
+
+    AppSettings s;
+    std::string err;
+    ASSERT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_EQ(s.appearance.language, Language::Auto);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, LanguageWrongTypeIsTolerated) {
+    std::string path = tmpPath("_settings_lang_wrongtype.json");
+    writeFile(path, R"({"version": 1, "appearance": {"language": 42}})");
+
+    AppSettings s;
+    std::string err;
+    EXPECT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_EQ(s.appearance.language, Language::Auto);
+
+    std::remove(path.c_str());
+}
+
+// Logging: what to record (Preferences -> Logging)
+TEST(SettingsDefaults, AllRecordCategoriesAreOn) {
+    auto s = AppSettings::defaults();
+
+    EXPECT_TRUE(s.logging.recordApp);
+    EXPECT_TRUE(s.logging.recordDdeConnection);
+    EXPECT_TRUE(s.logging.recordDdeTraffic);
+    EXPECT_TRUE(s.logging.recordGui);
+    EXPECT_TRUE(s.logging.recordServices);
+    EXPECT_TRUE(s.logging.recordSettingsUpdates);
+}
+
+TEST(SettingsLoadSave, RecordFlagsRoundtrip) {
+    std::string path = tmpPath("_settings_record_flags.json");
+
+    AppSettings s;
+    s.logging.recordDdeTraffic = false;
+    s.logging.recordGui = false;
+    ASSERT_TRUE(s.saveToFile(path));
+
+    AppSettings loaded;
+    std::string err;
+    EXPECT_EQ(loaded.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_TRUE(loaded.logging.recordApp);
+    EXPECT_TRUE(loaded.logging.recordDdeConnection);
+    EXPECT_FALSE(loaded.logging.recordDdeTraffic);
+    EXPECT_FALSE(loaded.logging.recordGui);
+    EXPECT_TRUE(loaded.logging.recordServices);
+    EXPECT_TRUE(loaded.logging.recordSettingsUpdates);
+
+    std::remove(path.c_str());
+}
+
+TEST(SettingsLoad, MissingRecordFlagsKeepDefaults) {
+    std::string path = tmpPath("_settings_record_flags_missing.json");
+    // A file written before the flags existed: everything stays recorded.
+    writeFile(path, R"({"version": 1, "logging": {"enableFileLogging": true}})");
+
+    AppSettings s;
+    std::string err;
+    ASSERT_EQ(s.loadFromFileWithReason(path, err), AppSettings::LoadResult::Success);
+    EXPECT_TRUE(s.logging.recordApp);
+    EXPECT_TRUE(s.logging.recordDdeConnection);
+    EXPECT_TRUE(s.logging.recordDdeTraffic);
+    EXPECT_TRUE(s.logging.recordGui);
+    EXPECT_TRUE(s.logging.recordServices);
+    EXPECT_TRUE(s.logging.recordSettingsUpdates);
+    EXPECT_TRUE(s.logging.enableFileLogging);
 
     std::remove(path.c_str());
 }

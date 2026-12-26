@@ -29,6 +29,28 @@ namespace app {
         return ThemeMode::System;
     }
 
+    std::string_view languageToString(Language language) noexcept {
+        switch (language) {
+            case Language::Auto:    return "auto";
+            case Language::English: return "en";
+            case Language::Russian: return "ru";
+        }
+        return "auto";
+    }
+
+    Language languageFromString(std::string_view str) noexcept {
+        if (str == "en") return Language::English;
+        if (str == "ru") return Language::Russian;
+        return Language::Auto;
+    }
+
+    Language resolveLanguage(Language mode, std::string_view systemLocale) noexcept {
+        if (mode != Language::Auto) return mode;
+        // BCP-47 puts the lowercase language subtag first ("ru-RU").
+        if (systemLocale == "ru" || systemLocale.starts_with("ru-")) return Language::Russian;
+        return Language::English;
+    }
+
     std::string_view updateChannelToString(UpdateChannel channel) noexcept {
         switch (channel) {
             case UpdateChannel::Stable: return "stable";
@@ -56,7 +78,9 @@ namespace app {
         general.showWelcomeOnStartup = true;
 
         appearance.themeMode = ThemeMode::System;
+        appearance.language = Language::Auto;
         appearance.fontScale = kDefaultFontScale;
+        appearance.fontPath.clear();
 
         dde.connectionTimeoutMs = 5000;
         dde.maxRetryCount = 3;
@@ -90,6 +114,13 @@ namespace app {
         logging.enableFileLogging = false;
         logging.logFileSizeMB = 5;
         logging.logFolderSizeThresholdMB = 50;
+
+        logging.recordApp = true;
+        logging.recordDdeConnection = true;
+        logging.recordDdeTraffic = true;
+        logging.recordGui = true;
+        logging.recordServices = true;
+        logging.recordSettingsUpdates = true;
     }
 
     bool AppSettings::loadFromFile(const std::string& path) {
@@ -147,9 +178,13 @@ namespace app {
             const auto& a = j["appearance"];
             if (a.contains("themeMode") && a["themeMode"].is_string())
                 appearance.themeMode = themeModeFromString(a["themeMode"].get<std::string_view>());
+            if (a.contains("language") && a["language"].is_string())
+                appearance.language = languageFromString(a["language"].get<std::string_view>());
             if (a.contains("fontScale") && a["fontScale"].is_number())
                 appearance.fontScale = clampValue(
                     a["fontScale"].get<float>(), kMinFontScale, kMaxFontScale, kDefaultFontScale);
+            if (a.contains("fontPath") && a["fontPath"].is_string())
+                appearance.fontPath = a["fontPath"].get<std::string>();
         }
 
         // DDE
@@ -283,6 +318,20 @@ namespace app {
                 logging.logFileSizeMB = clampValue(l["logFileSizeMB"].get<int>(), kMinFileSizeMB, kMaxFileSizeMB, 5);
             if (l.contains("logFolderSizeThresholdMB") && l["logFolderSizeThresholdMB"].is_number_integer())
                 logging.logFolderSizeThresholdMB = clampValue(l["logFolderSizeThresholdMB"].get<int>(), kMinFolderThresholdMB, kMaxFolderThresholdMB, 50);
+            // Additive fields: a file written before they existed keeps the
+            // defaults (everything recorded), so no version bump is needed.
+            if (l.contains("recordApp") && l["recordApp"].is_boolean())
+                logging.recordApp = l["recordApp"].get<bool>();
+            if (l.contains("recordDdeConnection") && l["recordDdeConnection"].is_boolean())
+                logging.recordDdeConnection = l["recordDdeConnection"].get<bool>();
+            if (l.contains("recordDdeTraffic") && l["recordDdeTraffic"].is_boolean())
+                logging.recordDdeTraffic = l["recordDdeTraffic"].get<bool>();
+            if (l.contains("recordGui") && l["recordGui"].is_boolean())
+                logging.recordGui = l["recordGui"].get<bool>();
+            if (l.contains("recordServices") && l["recordServices"].is_boolean())
+                logging.recordServices = l["recordServices"].get<bool>();
+            if (l.contains("recordSettingsUpdates") && l["recordSettingsUpdates"].is_boolean())
+                logging.recordSettingsUpdates = l["recordSettingsUpdates"].get<bool>();
         }
 
         return LoadResult::Success;
@@ -301,7 +350,9 @@ namespace app {
         j["general"]["showWelcomeOnStartup"]  = general.showWelcomeOnStartup;
 
         j["appearance"]["themeMode"]      = std::string{themeModeToString(appearance.themeMode)};
+        j["appearance"]["language"]       = std::string{languageToString(appearance.language)};
         j["appearance"]["fontScale"]      = appearance.fontScale;
+        j["appearance"]["fontPath"]       = appearance.fontPath;
 
         j["dde"]["connectionTimeoutMs"] = dde.connectionTimeoutMs;
         j["dde"]["maxRetryCount"]       = dde.maxRetryCount;
@@ -336,6 +387,13 @@ namespace app {
         j["logging"]["enableFileLogging"] = logging.enableFileLogging;
         j["logging"]["logFileSizeMB"] = logging.logFileSizeMB;
         j["logging"]["logFolderSizeThresholdMB"] = logging.logFolderSizeThresholdMB;
+
+        j["logging"]["recordApp"]             = logging.recordApp;
+        j["logging"]["recordDdeConnection"]   = logging.recordDdeConnection;
+        j["logging"]["recordDdeTraffic"]      = logging.recordDdeTraffic;
+        j["logging"]["recordGui"]             = logging.recordGui;
+        j["logging"]["recordServices"]        = logging.recordServices;
+        j["logging"]["recordSettingsUpdates"] = logging.recordSettingsUpdates;
 
         std::ofstream out(path, std::ios::trunc);
         if (!out.is_open()) return false;

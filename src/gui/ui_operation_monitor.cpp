@@ -13,6 +13,10 @@
 #include "gui/window_chrome.h"
 #include "dde/dde_connection_manager.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
+#include "i18n/translator.h"
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     namespace {
@@ -149,12 +153,12 @@ namespace gui {
                                  : connected   ? sem.success
                                                : sem.danger;
             if (connectionLost) {
-                value = "Connection Lost";
+                value = tr("Connection Lost");
             } else if (connected) {
-                connectedText = std::format("DDE: Connected [Slot {}]", activeIdx);
+                connectedText = trFormat("DDE: Connected [Slot {}]", activeIdx);
                 value = connectedText.c_str();
             } else {
-                value = "DDE: Disconnected";
+                value = tr("DDE: Disconnected");
             }
 
             ImGui::PushStyleColor(ImGuiCol_Text, color);
@@ -187,7 +191,7 @@ namespace gui {
         {
             std::string comboPreview = record->label;
             if (record->clientSlot >= 0) {
-                comboPreview += std::format(" [Slot {}]", record->clientSlot);
+                comboPreview += trFormat(" [Slot {}]", record->clientSlot);
             }
 
             // The combo list is a separate popup window: created inside the
@@ -203,7 +207,7 @@ namespace gui {
                     const auto& at = activeTasks[i];
                     std::string itemLabel = at.record->label;
                     if (at.record->clientSlot >= 0) {
-                        itemLabel += std::format(" [Slot {}]", at.record->clientSlot);
+                        itemLabel += trFormat(" [Slot {}]", at.record->clientSlot);
                     }
                     bool isSelected = (i == m_selectedTaskIndex);
                     if (ImGui::Selectable(itemLabel.c_str(), isSelected)) {
@@ -242,13 +246,18 @@ namespace gui {
         ImVec2 barSize(barWidth, ImGui::GetFrameHeight());
 
         std::string overlay;
-        if (!op->message.empty() && op->message.starts_with("Section")) {
-            overlay = std::format("{} | DDE {}/{}", op->message, op->currentStep, op->totalSteps);
+        if (!op->message.empty()) {
+            // The producers translate their messages (Section/Point); the DDE
+            // layer still sets English keys such as "Cancelling...". tr()
+            // falls back to the input string when there is no catalog entry,
+            // so an already-translated message passes through unchanged.
+            overlay = std::format("{} | DDE {}/{}", tr(op->message.c_str()),
+                op->currentStep, op->totalSteps);
         } else {
             overlay = std::format("DDE {}/{}", op->currentStep, op->totalSteps);
         }
         if (const long long eta = estimateEtaSeconds(*op, *record); eta >= 0) {
-            overlay += std::format(" | time remaining ~{}", formatSeconds(eta));
+            overlay += trFormat(" | time remaining ~{}", formatSeconds(eta));
         }
         // The built-in ProgressBar overlay of ImGui 1.93 centers its text over
         // the filled part: the caption hugs the edge at 0% and drifts right as
@@ -279,7 +288,7 @@ namespace gui {
                 // Restore the normal WindowPadding: the bar's zero padding
                 // would cut off the tooltip text.
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, windowPaddingBackup);
-                ImGui::SetTooltip("Cancel this calculation");
+                ImGui::SetTooltip("%s", tr("Cancel this calculation"));
                 ImGui::PopStyleVar();
             }
         }

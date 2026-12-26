@@ -8,9 +8,13 @@
 #include "gui/notifications.h"
 #include "gui/constants.h"
 #include "gui/theme_manager.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "lib/imgui/imgui.h"
 #include "logger/logger.h"
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     void ConnectDDEPopup::open() noexcept {
@@ -25,15 +29,17 @@ namespace gui {
         if (!m_open) return;
         if (!m_logger) return;
 
-        if (!ImGui::IsPopupOpen(CONNECT_DDE_POPUP_NAME)) {
-            ImGui::OpenPopup(CONNECT_DDE_POPUP_NAME);
+        // The popup name doubles as its title: tr() at every open/check/begin
+        // point so the ID matches within a frame on both languages.
+        if (!ImGui::IsPopupOpen(tr(CONNECT_DDE_POPUP_NAME))) {
+            ImGui::OpenPopup(tr(CONNECT_DDE_POPUP_NAME));
         }
 
         ImGuiUtils::CenterNextWindow();
         ImGuiUtils::SetDpiScaledWindowConstraints(CONNECT_DDE_POPUP_MIN_SIZE.x, CONNECT_DDE_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(CONNECT_DDE_POPUP_DEFAULT_SIZE);
 
-        if (!ImGuiUtils::BeginPopupModalEx(CONNECT_DDE_POPUP_NAME, &m_open, ImGuiWindowFlags_NoCollapse)) {
+        if (!ImGuiUtils::BeginPopupModalEx(tr(CONNECT_DDE_POPUP_NAME), &m_open, ImGuiWindowFlags_NoCollapse)) {
             return;
         }
 
@@ -57,7 +63,7 @@ namespace gui {
             if (connectedSlot >= 0) {
                 m_connectionManager->setActiveConnection(connectedSlot);
                 m_logger->addLog(std::format("[DDE] Activated connected window on slot {}", connectedSlot));
-                notify::info(std::format("Switched to slot {}", connectedSlot));
+                notify::info(trFormat("Switched to slot {}", connectedSlot));
                 m_open = false;
                 m_selectedHwnd = nullptr;
                 return;
@@ -69,7 +75,7 @@ namespace gui {
             } else {
                 const std::string title = ZemaxDDE::wstring_to_utf8(wnd.title);
                 m_logger->addLog(std::format("[DDE] Failed to connect to: {}", title));
-                notify::error(std::format("Failed to connect to \"{}\"", title));
+                notify::error(trFormat("Failed to connect to \"{}\"", title));
             }
         };
 
@@ -120,7 +126,7 @@ namespace gui {
             drawList->PopClipRect();
 
             if (iconHovered && ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("Connected");
+                ImGui::SetTooltip("%s", tr("Connected"));
             }
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                 m_selectedHwnd = wnd.hwnd;
@@ -130,8 +136,8 @@ namespace gui {
         }
 
         if (windows.empty()) {
-            ImGui::TextDisabled("No Zemax windows found");
-            ImGui::TextDisabled("Start OpticStudio to make it available here.");
+            ImGui::TextDisabled("%s", tr("No Zemax windows found"));
+            ImGui::TextDisabled("%s", tr("Start Zemax to make it available here."));
         }
 
         ImGui::EndChild();
@@ -165,7 +171,9 @@ namespace gui {
         const auto& sem = m_themeManager->semantic();
         ImGuiUtils::PushFilledButton(sem.successButton, sem.successButtonHover, sem.successButtonActive, sem.onAccent);
 
-        if (ImGui::Button(ICON_FA_PLUG " Connect", ImVec2(connectBtnW, 0))) {
+        // The icon stays outside the translation key.
+        const std::string connectLabel = std::string{ICON_FA_PLUG " "} + tr("Connect");
+        if (ImGui::Button(connectLabel.c_str(), ImVec2(connectBtnW, 0))) {
             activate(*selected);
         }
 
@@ -181,7 +189,8 @@ namespace gui {
 
         ImGui::SameLine();
 
-        if (ImGui::Button(ICON_FA_XMARK " Cancel", ImVec2(cancelBtnW, 0))) {
+        const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + tr("Cancel");
+        if (ImGui::Button(cancelLabel.c_str(), ImVec2(cancelBtnW, 0))) {
             m_open = false;
             m_selectedHwnd = nullptr;
         }

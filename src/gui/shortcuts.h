@@ -5,12 +5,17 @@
 #include <utility>
 #include <vector>
 
+#include "i18n/translator.h"
+
 // Central registry of global keyboard shortcuts.
 //
 // This header is intentionally ImGui-free: it only *describes* chords
 // (key + modifiers + hint strings) so the table stays unit-testable
 // without an ImGui context. Actual polling/dispatch lives in
 // shortcuts.cpp (GuiManager::handleShortcuts).
+//
+// The registry stores English source strings; translation happens at the
+// points of display (tr() in the help dialog, inside tooltipFor below).
 
 namespace gui::shortcuts {
 
@@ -54,7 +59,7 @@ inline constexpr Entry kEntries[] = {
     {"view-dde-status", "View", Key::Digit1, Mod_Ctrl, "Ctrl+1", "Toggle DDE Status panel"},
     {"view-system-info", "View", Key::Digit2, Mod_Ctrl, "Ctrl+2", "Toggle Optical System Information panel"},
     {"view-profile", "View", Key::Digit3, Mod_Ctrl, "Ctrl+3", "Toggle Surface Profile Inspector panel"},
-    {"view-map", "View", Key::Digit4, Mod_Ctrl, "Ctrl+4", "Toggle Surface Irregularity Map panel"},
+    {"view-map", "View", Key::Digit4, Mod_Ctrl, "Ctrl+4", "Toggle Irregularity Map panel"},
     {"view-logs", "View", Key::Digit5, Mod_Ctrl, "Ctrl+5", "Toggle Logs panel"},
     {"check-updates", "Info", Key::U, Mod_Ctrl, "Ctrl+U", "Check for Updates"},
     {"about", "Info", Key::I, Mod_Ctrl, "Ctrl+I", "Open About dialog"},
@@ -62,7 +67,7 @@ inline constexpr Entry kEntries[] = {
     {"shortcuts-help-alt", "Info", Key::Slash, Mod_Ctrl, "Ctrl+/", "Keyboard shortcuts help"},
     {"dde-connect", "DDE", Key::C, Mod_Ctrl | Mod_Shift, "Ctrl+Shift+C", "Connect to Zemax..."},
     {"dde-disconnect", "DDE", Key::D, Mod_Ctrl | Mod_Shift, "Ctrl+Shift+D", "Disconnect active DDE slot"},
-    {"target-next", "DDE", Key::F6, Mod_None, "F6", "Switch to next DDE target"},
+    {"target-next", "DDE", Key::F6, Mod_None, "F6", "Switch to next DDE slot"},
     {"target-slot-0", "DDE", Key::Digit1, Mod_Alt, "Alt+1", "Select DDE target [0]"},
     {"target-slot-1", "DDE", Key::Digit2, Mod_Alt, "Alt+2", "Select DDE target [1]"},
     {"close-popup", "Dialogs", Key::Escape, Mod_None, "Esc", "Close topmost dialog"},
@@ -140,11 +145,13 @@ inline std::vector<DisplaySection> buildDisplaySections() {
 /// "<action> (<hint>)" tooltip text of a shortcut id, e.g.
 /// "Connect to Zemax... (Ctrl+Shift+C)". The registry is the single
 /// wording source shared by the menu, the help dialog and button
-/// tooltips; empty string for an unknown id.
+/// tooltips; empty string for an unknown id. The action is translated
+/// here because the callers format the composed string straight into
+/// a tooltip - a tr() on the result would find no catalog key.
 inline std::string tooltipFor(std::string_view id) {
     for (const Entry& e : kEntries) {
         if (e.id == id) {
-            return std::string(e.action) + " (" + e.hint + ")";
+            return std::string(i18n::tr(e.action)) + " (" + e.hint + ")";
         }
     }
     return {};

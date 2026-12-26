@@ -2,10 +2,6 @@ name: Run Tests
 
 on:
   workflow_call:
-    inputs:
-      artifact_name:
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -22,25 +18,21 @@ jobs:
       - name: Set up MSYS2
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          # MINGW64 is deprecated; MSYS2 drops leaf packages from it and the
+          # fresh installer DB no longer lists mingw-w64-x86_64-glfw.
+          msystem: UCRT64
           install: |
             git
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-glfw
-            mingw-w64-x86_64-pkg-config
-            mingw-w64-x86_64-ninja
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-glfw
+            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-ninja
             zip
 
       - name: Make build.sh executable
         run: git update-index --chmod=+x build.sh
         shell: msys2 {0}
-
-      - name: Download binaries artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.artifact_name }}
-          path: binaries
 
       - name: Build Unit Tests
         run: |

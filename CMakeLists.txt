@@ -87,21 +87,37 @@ configure_file(
     @ONLY
 )
 
+# Generate locales.rc (RCDATA locale catalogs) from template
+configure_file(
+    ${CMAKE_SOURCE_DIR}/src/locales/locales.rc.in
+    ${CMAKE_BINARY_DIR}/locales.rc
+    @ONLY
+)
+# windres does not track the file the resource embeds: rebuild the .rc when
+# the catalog itself changes.
+set_source_files_properties(${CMAKE_BINARY_DIR}/locales.rc PROPERTIES
+    OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/src/locales/ru.json
+)
+
 # Source files
 set(SOURCES
     ${SRC_DIR}/main.cpp
     ${SRC_DIR}/app/app_init.cpp
     ${SRC_DIR}/app/config_path.cpp
+    ${SRC_DIR}/app/crash_handler.cpp
     ${SRC_DIR}/app/settings.cpp
     ${SRC_DIR}/app/utils.cpp
     ${SRC_DIR}/app/zemax_window_enumerator.cpp
     ${SRC_DIR}/logger/logger.cpp
+    ${SRC_DIR}/logger/log_record_filter.cpp
     ${SRC_DIR}/dde/client_connection.cpp
     ${SRC_DIR}/dde/operation_monitor.cpp
     ${SRC_DIR}/dde/initial_data_load_service.cpp
     ${SRC_DIR}/dde/lens_update.cpp
     ${SRC_DIR}/dde/utils.cpp
     ${SRC_DIR}/dde/dde_connection_manager.cpp
+    ${SRC_DIR}/i18n/translator.cpp
+    ${SRC_DIR}/i18n/locale_pack.cpp
     ${SRC_DIR}/app/compute/surface_profile.cpp
     ${SRC_DIR}/app/compute/surface_map.cpp
     ${SRC_DIR}/app/services/operation_monitor_service.cpp
@@ -123,6 +139,12 @@ set(SOURCES
     ${SRC_DIR}/gui/settings_manager.cpp
     ${SRC_DIR}/gui/ui_operation_monitor.cpp
     ${SRC_DIR}/gui/window_chrome.cpp
+    ${SRC_DIR}/gui/font_catalog.cpp
+    ${SRC_DIR}/gui/update_version_util.cpp
+    ${SRC_DIR}/gui/clipboard_table.cpp
+    ${SRC_DIR}/gui/placement_geometry.cpp
+    ${SRC_DIR}/gui/viewport_placement.cpp
+    ${SRC_DIR}/gui/viewport_drag_snap.cpp
     ${SRC_DIR}/gui/utils.cpp
     ${SRC_DIR}/gui/popups/about_dialog.cpp
     ${SRC_DIR}/gui/popups/shortcuts_help_dialog.cpp
@@ -167,6 +189,7 @@ list(APPEND SOURCES
 list(APPEND SOURCES
     ${NFD_DIR}/src/nfd_win.cpp
     ${CMAKE_BINARY_DIR}/version.rc
+    ${CMAKE_BINARY_DIR}/locales.rc
 )
 
 # Dear ImGui Test Engine (GUI automation / automated testing).

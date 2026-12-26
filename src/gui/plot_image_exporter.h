@@ -20,6 +20,7 @@ namespace gui::plot_export {
         int targetWidth = 0;
         int targetHeight = 0;
         std::string targetPath;
+        bool toClipboard = false;
         Logger* logger = nullptr;
     };
 
@@ -40,9 +41,17 @@ namespace gui::plot_export {
     bool chooseSavePath(Logger& logger, const std::string& defaultName, std::string& outPath);
 
     /// Full toolbar flow for one plot: asks for a path with the given export
-    /// resolution, then queues the capture of the plot rect.
+    /// resolution, then queues the capture of the whole plot frame (title,
+    /// legend and axes included).
     void requestSave(Logger& logger, const char* kind, const app::models::SurfaceData& surface,
                      ImDrawList* drawList, const ImVec2& plotPos, const ImVec2& plotSize,
                      const ImVec2& resolution);
+
+    /// Clipboard flow for one plot: queues the same whole-frame capture at the
+    /// given resolution and puts it on the Windows clipboard as CF_DIB plus PNG
+    /// so it can be pasted straight into Word, Excel or a paint app.
+    void requestCopyToClipboard(Logger& logger, ImDrawList* drawList,
+                                const ImVec2& plotPos, const ImVec2& plotSize,
+                                const ImVec2& resolution);
 
 }

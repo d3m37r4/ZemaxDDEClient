@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace app::services { enum class DisplayUnit : int; }
 
@@ -24,5 +26,30 @@ namespace gui {
             digits.insert(static_cast<size_t>(i), " ");
         }
         return (negative ? "-" : "") + digits;
+    }
+
+    /// Greedy menu-bar fit: how many leading items stay visible so the rest
+    /// fit into an overflow menu. Returns itemWidths.size() when everything
+    /// fits without an overflow slot; otherwise reserves overflowWidth plus a
+    /// spacing gap before it.
+    inline size_t visibleMenuBarItems(const std::vector<float>& itemWidths,
+                                      float availableWidth, float overflowWidth, float spacing) {
+        if (itemWidths.empty()) return 0;
+        float total = 0.0f;
+        for (size_t i = 0; i < itemWidths.size(); ++i) {
+            if (i > 0) total += spacing;
+            total += itemWidths[i];
+        }
+        if (total <= availableWidth) return itemWidths.size();
+
+        float used = overflowWidth;
+        size_t visible = 0;
+        for (size_t i = 0; i < itemWidths.size(); ++i) {
+            const float next = used + spacing + itemWidths[i];
+            if (next > availableWidth) break;
+            used = next;
+            visible = i + 1;
+        }
+        return visible;
     }
 }

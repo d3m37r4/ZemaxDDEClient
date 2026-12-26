@@ -9,8 +9,11 @@
 #include "dde/client.h"
 #include "dde/operation_monitor.h"
 #include "dde/utils.h"
+#include "i18n/translator.h"
 #include "lib/imgui/imgui.h"
 #include "logger/logger.h"
+
+using i18n::tr;
 
 namespace gui {
     void DDEStatus::toggleConnection(Logger& logger) {
@@ -60,22 +63,22 @@ namespace gui {
         const bool connected = hasSlot && !connectionLost;
 
         {
-            const char* label = "Zemax DDE Status:";
+            const char* label = tr("Zemax DDE Status:");
             const char* value;
             const char* icon;
             ImVec4 valueColor;
 
             const auto& sem = m_themeManager->semantic();
             if (connectionLost) {
-                value = "Connection Lost";
+                value = tr("Connection Lost");
                 icon = ICON_FA_TRIANGLE_EXCLAMATION;
                 valueColor = sem.warning;
             } else if (connected) {
-                value = "Connected";
+                value = tr("Connected");
                 icon = ICON_FA_CIRCLE_CHECK;
                 valueColor = sem.success;
             } else {
-                value = "Disconnected";
+                value = tr("Disconnected");
                 icon = ICON_FA_CIRCLE_XMARK;
                 valueColor = sem.danger;
             }
@@ -100,9 +103,9 @@ namespace gui {
 
         if (connectionCount > 0) {
             ImGui::Separator();
-            ImGui::Text("Active Target:");
+            ImGui::TextUnformatted(tr("Active Target:"));
             ImGui::SameLine(0.0f, ImGuiUtils::DpiScale(DDE_STATUS_ELEMENT_GAP));
-            ImGuiUtils::HelpMarker("Switch target: F6 (next), Alt+1 / Alt+2 (direct)");
+            ImGuiUtils::HelpMarker(tr("Switch target: F6 (next), Alt+1 / Alt+2 (direct)"));
             ImGui::SameLine(0.0f, ImGuiUtils::DpiScale(DDE_STATUS_ELEMENT_GAP));
 
             std::string preview;
@@ -156,7 +159,10 @@ namespace gui {
 
                 if (connectionCount < m_connectionManager->getMaxConnections()) {
                     ImGui::Separator();
-                    if (ImGui::Selectable(ICON_FA_PLUS " Connect to another Zemax...")) {
+                    // The icon stays outside the translation key.
+                    const std::string addLabel =
+                        std::string{ICON_FA_PLUS " "} + tr("Connect to another Zemax...");
+                    if (ImGui::Selectable(addLabel.c_str())) {
                         m_connectPopup->open();
                     }
                 }
@@ -177,7 +183,11 @@ namespace gui {
                                      sem.onAccent);
         ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.5f, 0.5f));
 
-        if (ImGui::Button(hasSlot ? ICON_FA_PLUG_CIRCLE_XMARK " Disconnect from Zemax" : ICON_FA_PLUG " Connect to Zemax", ImVec2(-1.0f, 0.0f))) {
+        // The icons stay outside the translation keys.
+        const std::string connLabel = hasSlot
+            ? std::string{ICON_FA_PLUG_CIRCLE_XMARK " "} + tr("Disconnect from Zemax")
+            : std::string{ICON_FA_PLUG " "} + tr("Connect to Zemax");
+        if (ImGui::Button(connLabel.c_str(), ImVec2(-1.0f, 0.0f))) {
             toggleConnection(logger);
         }
 

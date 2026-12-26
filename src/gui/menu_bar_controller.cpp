@@ -7,8 +7,12 @@
 #include "gui/dockable_windows_manager.h"
 #include "gui/theme_manager.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
+#include "i18n/translator.h"
 #include "lib/imgui/imgui.h"
 #include <format>
+
+using i18n::tr;
+using i18n::trFormat;
 
 namespace gui {
     MenuBarController::MenuBarController(Logger& logger, DDEConnectionManager* ddeMgr) : m_logger(logger), m_pDDEClientMgr(ddeMgr) {}
@@ -63,18 +67,24 @@ namespace gui {
 
     void MenuBarController::render() {
         if (ImGui::BeginMainMenuBar()) {
-            if (ImGui::BeginMenu(ICON_FA_FOLDER_OPEN " File")) {
-                if (ImGui::MenuItem(ICON_FA_FILE_IMPORT " Open *.ZMX file in Zemax", "Ctrl+O")) App::openZmxFileInZemax(m_logger);
+            const std::string fileMenu = std::string{ICON_FA_FOLDER_OPEN " "} + tr("File");
+            if (ImGui::BeginMenu(fileMenu.c_str())) {
+                const std::string openItem =
+                    std::string{ICON_FA_FILE_IMPORT " "} + tr("Open *.ZMX file in Zemax");
+                if (ImGui::MenuItem(openItem.c_str(), "Ctrl+O")) App::openZmxFileInZemax(m_logger);
                 ImGui::Separator();
-                if (ImGui::MenuItem(ICON_FA_GEAR " Preferences", "Ctrl+,", false, true)) {
+                const std::string prefsItem = std::string{ICON_FA_GEAR " "} + tr("Preferences");
+                if (ImGui::MenuItem(prefsItem.c_str(), "Ctrl+,", false, true)) {
                     if (m_onPreferences) m_onPreferences();
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem(ICON_FA_RIGHT_FROM_BRACKET " Exit", "Alt+F4")) {
+                const std::string exitItem = std::string{ICON_FA_RIGHT_FROM_BRACKET " "} + tr("Exit");
+                if (ImGui::MenuItem(exitItem.c_str(), "Alt+F4")) {
                     if (m_onExit) m_onExit();
                 }
                 ImGui::EndMenu();
             }
+            // "DDE" is a protocol acronym: nothing to translate, so no tr().
             if (ImGui::BeginMenu(ICON_FA_COMPUTER " DDE")) {
                 if (m_pDDEClientMgr) {
                     int connectedCount = 0;
@@ -85,18 +95,18 @@ namespace gui {
                         }
                     }
                     const int activeIdx = m_pDDEClientMgr->getActiveIndex();
-                    if (ImGui::MenuItem("Connect to Zemax...", "Ctrl+Shift+C", false,
+                    if (ImGui::MenuItem(tr("Connect to Zemax..."), "Ctrl+Shift+C", false,
                                         connectedCount < m_pDDEClientMgr->getMaxConnections())) {
                         if (m_onConnect) m_onConnect();
                     }
-                    if (ImGui::MenuItem("Disconnect Active Slot", "Ctrl+Shift+D", false, activeIdx >= 0)) {
+                    if (ImGui::MenuItem(tr("Disconnect Active Slot"), "Ctrl+Shift+D", false, activeIdx >= 0)) {
                         if (m_onDisconnect) m_onDisconnect();
                     }
                     ImGui::Separator();
                     for (int i = 0; i < m_pDDEClientMgr->getMaxConnections(); ++i) {
                         auto* conn = m_pDDEClientMgr->getConnection(i);
                         const bool slotConnected = conn && conn->isConnected();
-                        std::string label = std::format("Select Slot {}", i);
+                        std::string label = trFormat("Select Slot {}", i);
                         if (slotConnected) {
                             label += std::format(" - {}", ZemaxDDE::wstring_to_utf8(conn->serverTitle));
                         }
@@ -113,16 +123,17 @@ namespace gui {
                             ImGui::PopStyleColor();
                         }
                     }
-                    if (ImGui::MenuItem("Next Target", "F6", false, connectedCount >= 2)) {
+                    if (ImGui::MenuItem(tr("Next Slot"), "F6", false, connectedCount >= 2)) {
                         if (m_onCycleTarget) m_onCycleTarget();
                     }
                 }
                 ImGui::EndMenu();
             }
-            if (m_pWndMgr && ImGui::BeginMenu(ICON_FA_EYE " View")) {
+            const std::string viewMenu = std::string{ICON_FA_EYE " "} + tr("View");
+            if (m_pWndMgr && ImGui::BeginMenu(viewMenu.c_str())) {
                 struct ViewEntry {
                     WindowID id;
-                    const char* hint;
+                    const char* hint{nullptr};
                 };
                 static constexpr ViewEntry kViewPanels[] = {
                     {WindowID::DDEStatus, "Ctrl+1"},
@@ -135,20 +146,21 @@ namespace gui {
                     bool visible = m_pWndMgr->IsVisible(entry.id);
                     const char* name = m_pWndMgr->GetName(entry.id);
                     if (!name) continue;
-                    if (ImGui::MenuItem(name, entry.hint, &visible)) {
+                    if (ImGui::MenuItem(tr(name), entry.hint, &visible)) {
                         m_pWndMgr->SetVisible(entry.id, visible);
                     }
                 }
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu(ICON_FA_CIRCLE_QUESTION " Help")) {
-                if (ImGui::MenuItem("Check for Updates", "Ctrl+U")) {
+            const std::string helpMenu = std::string{ICON_FA_CIRCLE_QUESTION " "} + tr("Help");
+            if (ImGui::BeginMenu(helpMenu.c_str())) {
+                if (ImGui::MenuItem(tr("Check for Updates"), "Ctrl+U")) {
                     if (m_onUpdates) m_onUpdates();
                 }
-                if (ImGui::MenuItem("Keyboard Shortcuts", "F1")) {
+                if (ImGui::MenuItem(tr("Keyboard Shortcuts"), "F1")) {
                     if (m_onShortcuts) m_onShortcuts();
                 }
-                if (ImGui::MenuItem("About", "Ctrl+I")) {
+                if (ImGui::MenuItem(tr("About"), "Ctrl+I")) {
                     if (m_onAbout) m_onAbout();
                 }
                 ImGui::EndMenu();

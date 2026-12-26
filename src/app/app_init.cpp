@@ -3,6 +3,7 @@
 #include "logger/logger.h"
 #include "app/app.h"
 #include "app/settings.h"
+#include "i18n/translator.h"
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -142,13 +143,14 @@ namespace App {
         // complete (post-initialize) so these can take effect safely.
         const auto& settings = ctx->gui->getSettingsManager().current();
         ctx->gui->getSettingsManager().applyTheme(settings.appearance);
+        ctx->gui->getSettingsManager().applyLanguage(settings.appearance);
         ctx->gui->getSettingsManager().applyDDE(settings.dde);
         ctx->gui->getSettingsManager().applyLogging(settings.logging);
         ctx->gui->getSettingsManager().applyUpdates(settings.updates);
 
         if (ctx->gui->getUpdateChecker() && ctx->gui->getUpdateChecker()->isAutoCheckEnabled()) {
             logger.addLog("[APP] Auto-checking for updates on startup");
-            ctx->gui->getUpdateChecker()->checkForUpdates();
+            ctx->gui->getUpdateChecker()->checkForUpdates(false);
         }
 
         // Store context pointer for callback access (must be before callback registration)
@@ -206,7 +208,18 @@ namespace App {
 
             HINSTANCE ret = ShellExecuteW(nullptr, L"open", widePath.c_str(), nullptr, nullptr, SW_SHOW);
             if (reinterpret_cast<intptr_t>(ret) <= 32) {
-                MessageBoxW(nullptr, L"Failed to open file. Is Zemax installed?", L"Error", MB_ICONERROR);
+                // MessageBoxW takes UTF-16; tr() returns UTF-8.
+                const auto toWide = [](const char* utf8) {
+                    int len = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+                    if (len <= 0) return std::wstring{};
+                    std::wstring wide(static_cast<size_t>(len), L'\0');
+                    MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide.data(), len);
+                    wide.resize(static_cast<size_t>(len - 1));
+                    return wide;
+                };
+                const std::wstring message = toWide(i18n::tr("Failed to open file. Is Zemax installed?"));
+                const std::wstring title = toWide(i18n::tr("Error"));
+                MessageBoxW(nullptr, message.c_str(), title.c_str(), MB_ICONERROR);
                 logger.addLog(std::format("[APP] ShellExecute failed to open file: {}. (Error code: {})", outPath, static_cast<int>(reinterpret_cast<intptr_t>(ret))));
             } else {
                 #ifdef DEBUG_LOG

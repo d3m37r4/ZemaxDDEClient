@@ -3,8 +3,10 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "app/settings.h"
+#include "gui/font_catalog.h"
 #include "gui/popups/clean_logs_confirm_dialog.h"
 #include "gui/popups/reset_confirm_dialog.h"
 
@@ -71,6 +73,7 @@ namespace gui {
             void renderSectionFiles();
 
             void applyWorkingTheme() const;
+            void applyWorkingLanguage() const;
             void applyWorkingDDE() const;
             void applyWorkingPlot() const;
             void applyWorkingMap() const;
@@ -91,15 +94,19 @@ namespace gui {
             app::AppSettings m_loaded;
             Section m_section = Section::General;
             float m_sidebarWidth = 0.0f;
-            /// Font size the cached sidebar width was measured at; a scale change
-            /// invalidates it so labels never clip.
-            float m_sidebarFontSize = 0.0f;
+            /// Width the labels measure at: recomputed when it changes (font
+            /// scale or language), while a user-dragged m_sidebarWidth is kept
+            /// until then.
+            float m_contentWidth = 0.0f;
             bool m_open = false;
             // Last-frame visibility (X-click detection) and "closed by an
             // explicit action" (Save/Cancel) for the revert-on-X/Esc contract.
             bool m_wasOpen = false;
             bool m_closedByAction = false;
             std::string m_activeLogPath;
+            /// System fonts, read once when the dialog opens (the folder scan is
+            /// not free and the list does not change during a session).
+            std::vector<gui::fonts::FontEntry> m_systemFonts;
             Logger* m_logger = nullptr;
             ThemeManager* m_themeManager = nullptr;
             std::function<void()> m_onSaveLayout;

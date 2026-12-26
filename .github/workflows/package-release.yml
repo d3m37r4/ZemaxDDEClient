@@ -9,7 +9,10 @@ on:
       tag_name:
         required: true
         type: string
-      artifact_name:
+      release_artifact_name:
+        required: true
+        type: string
+      debug_artifact_name:
         required: true
         type: string
       vt_artifact_name:
@@ -23,17 +26,37 @@ jobs:
   package:
     runs-on: windows-latest
     steps:
-      - name: Download binaries artifact
+      - name: Download release binary artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name }}
-          path: bin
+          name: ${{ inputs.release_artifact_name }}
+          path: bin/release
+
+      - name: Download debug binary artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.debug_artifact_name }}
+          path: bin/debug
 
       - name: Download VT result artifact
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.vt_artifact_name }}
           path: vt
+
+      - name: Package release archives
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "bin/build/bin" | Out-Null
+          $releaseExe = Get-ChildItem -Path "bin/release" -Filter "*.exe" -Recurse | Select-Object -First 1
+          if (-not $releaseExe) { throw "No release exe found" }
+          $debugExe = Get-ChildItem -Path "bin/debug" -Filter "*.exe" -Recurse | Select-Object -First 1
+          if (-not $debugExe) { throw "No debug exe found" }
+          foreach ($exe in @($releaseExe, $debugExe)) {
+            $zipPath = Join-Path "bin/build/bin" ([IO.Path]::ChangeExtension($exe.Name, ".zip"))
+            Compress-Archive -Path $exe.FullName -DestinationPath $zipPath -Force
+            Write-Host "Packaged: $zipPath"
+          }
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
@@ -52,12 +75,19 @@ jobs:
           }
 
           $releaseJson = Get-Content -Path "vt/release_vt.json" -Raw | ConvertFrom-Json
-          $releaseZipSha = (Get-Content -Path "bin/release_sha.txt" -Raw).Trim()
-          $releaseExeSha = (Get-Content -Path "bin/release_exe_sha.txt" -Raw).Trim()
+          $releaseExe = Get-ChildItem -Path "bin/release" -Filter "*.exe" -Recurse | Select-Object -First 1
+          $debugExe = Get-ChildItem -Path "bin/debug" -Filter "*.exe" -Recurse | Select-Object -First 1
+          $releaseZip = Get-ChildItem -Path "bin/build/bin" -Filter "*-Release-*.zip" | Select-Object -First 1
+          $debugZip = Get-ChildItem -Path "bin/build/bin" -Filter "*-Debug-*.zip" | Select-Object -First 1
+          if (-not $releaseExe -or -not $debugExe -or -not $releaseZip -or -not $debugZip) {
+            throw "Missing packaged binaries for the VT section"
+          }
+          $releaseZipSha = (Get-FileHash -Path $releaseZip.FullName -Algorithm SHA256).Hash.ToLower()
+          $releaseExeSha = (Get-FileHash -Path $releaseExe.FullName -Algorithm SHA256).Hash.ToLower()
 
           $debugJson = Get-Content -Path "vt/debug_vt.json" -Raw | ConvertFrom-Json
-          $debugZipSha = (Get-Content -Path "bin/debug_sha.txt" -Raw).Trim()
-          $debugExeSha = (Get-Content -Path "bin/debug_exe_sha.txt" -Raw).Trim()
+          $debugZipSha = (Get-FileHash -Path $debugZip.FullName -Algorithm SHA256).Hash.ToLower()
+          $debugExeSha = (Get-FileHash -Path $debugExe.FullName -Algorithm SHA256).Hash.ToLower()
 
           $releaseLink = $releaseJson.vt_link
           $releaseMal = $releaseJson.malicious

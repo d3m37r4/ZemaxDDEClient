@@ -15,7 +15,8 @@ jobs:
     needs: build-binaries
     uses: ./.github/workflows/vt-scan-binaries.yml
     with:
-      artifact_name: binaries-${{ github.sha }}
+      release_artifact_name: binaries-release-${{ github.sha }}
+      debug_artifact_name: binaries-debug-${{ github.sha }}
     secrets:
       VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
 
@@ -25,5 +26,6 @@ jobs:
     with:
       release_id: ${{ github.event.release.id }}
       tag_name: ${{ github.event.release.tag_name }}
-      artifact_name: binaries-${{ github.sha }}
+      release_artifact_name: binaries-release-${{ github.sha }}
+      debug_artifact_name: binaries-debug-${{ github.sha }}
       vt_artifact_name: vt-result

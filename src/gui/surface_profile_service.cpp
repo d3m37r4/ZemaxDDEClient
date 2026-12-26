@@ -9,14 +9,19 @@
 #include "lib/implot/implot.h"
 
 #include "gui/surface_profile_service.h"
+#include "app/services/surface_map_service.h"
 #include "gui/imgui_utils.h"
 #include "gui/notifications.h"
 #include "gui/plot_image_exporter.h"
 #include "gui/settings_manager.h"
 #include "gui/utils.h"
+#include "i18n/translator.h"
 #include "logger/logger.h"
 
 namespace gui {
+    using i18n::tr;
+    using i18n::trFormat;
+
     namespace {
         ImPlotAxisFlags axisFlagsForGrid(bool showGrid) {
             return showGrid ? ImPlotAxisFlags_None : ImPlotAxisFlags_NoGridLines;
@@ -67,7 +72,7 @@ namespace gui {
     void SurfaceProfileService::saveCrossSectionToFile(const app::models::SurfaceData& surface) {
         if (surface.sagDataPoints.empty()) {
             m_logger.addLog(std::format("[GUI] No Sag Cross Section data to save for surface {}", surface.id));
-            notify::warning("No cross-section data to export");
+            notify::warning(tr("No cross-section data to export"));
             return;
         }
 
@@ -88,69 +93,158 @@ namespace gui {
         auto tempPathOpt = gui::writeToTemporaryFile("ZemaxDDE_SagCrossSection_Temp.txt", content);
         if (!tempPathOpt) {
             m_logger.addLog("[GUI] Failed to create temporary file for Surface Sag Cross Section export");
-            notify::error("Cross-section export failed");
+            notify::error(tr("Cross-section export failed"));
             return;
         }
 
         ShellExecuteW(nullptr, L"open", tempPathOpt->c_str(), nullptr, nullptr, SW_SHOW);
         m_logger.addLog(std::format("[GUI] Surface Sag Cross Section saved to {}", tempPathOpt->string()));
-        notify::success("Cross section exported to a temporary file");
+        notify::success(tr("Cross section exported to a temporary file"));
     }
 
     static constexpr const char* kColormapNames[] = { "Cool", "Aqua-Purple", "Ocean", "Aurora" };
 
     void SurfaceProfileService::renderToolbar(app::services::AxisUnits& units, bool is3D,
-                                               int* colormapIdx, bool* showWorst, float* worstColor) {
+                                               int* colormapIdx, bool* showWorst, float* worstColor,
+                                               int* renderMode) {
+        // Capture the host window storage before opening any menu: popups
+        // (including the overflow menu) have their own ImGuiStorage.
+        ImGuiStorage* plotStorage = ImGuiUtils::PlotStorage();
         if (!ImGui::BeginMenuBar()) return;
 
-        if (ImGui::BeginMenu(ICON_FA_GEARS " Settings")) {
-            ImGui::TextUnformatted("X axis");
-            ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-            displayUnitCombo("##UnitX", units.x);
+        enum class Item { Settings, Colormap, ResetZoom, CopyData, CopyImage, SaveImage };
+        const std::string settingsLabel = std::string{ICON_FA_GEARS " "} + tr("Settings");
+        const std::string colormapLabel = std::string{ICON_FA_PALETTE " "} + tr("Colormap");
+        const std::string resetLabel = ImGuiUtils::ResetZoomMenuLabel();
+        const std::string copyLabel = ImGuiUtils::CopyDataMenuLabel();
+        const std::string copyImageLabel = ImGuiUtils::CopyImageMenuLabel();
+        const std::string saveLabel = ImGuiUtils::SaveImageMenuLabel();
 
-            if (is3D) {
-                ImGui::TextUnformatted("Y axis");
-                ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-                displayUnitCombo("##UnitY", units.y);
-            }
+        struct Entry {
+            Item item;
+            const std::string* label;
+        };
+        std::vector<Entry> entries;
+        entries.push_back({Item::Settings, &settingsLabel});
+        if (is3D && colormapIdx) entries.push_back({Item::Colormap, &colormapLabel});
+        entries.push_back({Item::ResetZoom, &resetLabel});
+        entries.push_back({Item::CopyData, &copyLabel});
+        entries.push_back({Item::CopyImage, &copyImageLabel});
+        entries.push_back({Item::SaveImage, &saveLabel});
 
-            const char* yLabel = is3D ? "Z axis" : "Sag axis";
-            ImGui::TextUnformatted(yLabel);
-            ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
-            displayUnitCombo(is3D ? "##UnitZ" : "##UnitY", is3D ? units.z : units.y);
+        auto drawItem = [&](Item item) {
+            switch (item) {
+                case Item::Settings: {
+                    if (!ImGui::BeginMenu(settingsLabel.c_str())) break;
+                    ImGui::TextUnformatted(tr("X axis"));
+                    ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                    displayUnitCombo("##UnitX", units.x);
 
-            if (is3D && showWorst && worstColor) {
-                ImGui::Separator();
-                ImGui::Checkbox("##ShowWorst", showWorst);
-                ImGui::SameLine();
-                ImGui::TextUnformatted("Show worst");
-                ImGui::SameLine();
-                ImGui::ColorEdit3("##WorstColor", worstColor,
-                    ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (is3D && colormapIdx) {
-            if (ImGui::BeginMenu(ICON_FA_PALETTE " Colormap")) {
-                for (int i = 0; i < IM_ARRAYSIZE(kColormapNames); ++i) {
-                    if (ImGui::MenuItem(kColormapNames[i], nullptr, *colormapIdx == i)) {
-                        *colormapIdx = i;
+                    if (is3D) {
+                        ImGui::TextUnformatted(tr("Y axis"));
+                        ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                        displayUnitCombo("##UnitY", units.y);
                     }
+
+                    // "Sag" is a term and stays English (see plan.md).
+                    const char* yLabel = is3D ? tr("Z axis") : tr("Sag axis");
+                    ImGui::TextUnformatted(yLabel);
+                    ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                    displayUnitCombo(is3D ? "##UnitZ" : "##UnitY", is3D ? units.z : units.y);
+
+                    if (is3D && showWorst && worstColor) {
+                        ImGui::Separator();
+                        ImGui::Checkbox("##ShowWorst", showWorst);
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(tr("Show worst"));
+                        ImGui::SameLine();
+                        ImGui::ColorEdit3("##WorstColor", worstColor,
+                            ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+                        // The worst section only exists once it was computed.
+                        ImGui::TextDisabled("%s", tr("Shown after \"Find MaxPV\" computes the worst section"));
+                    }
+
+                    if (is3D && renderMode) {
+                        // How the 3D map draws its sections. The modes are compared
+                        // side by side, so the choice lives in the window itself.
+                        ImGui::Separator();
+                        // Rebuilt every frame: tr() must see the current language.
+                        const char* kRenderModes[] = {
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Profiles)),
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Wireframe)),
+                            tr(app::services::mapRenderModeName(app::services::MapRenderMode::Surface)),
+                        };
+                        ImGui::TextUnformatted(tr("Rendering"));
+                        ImGui::SameLine(ImGui::GetFontSize() * 6.0f);
+                        int mode = *renderMode;
+                        if (ImGui::Combo("##RenderMode", &mode, kRenderModes, IM_ARRAYSIZE(kRenderModes))) {
+                            *renderMode = mode;
+                        }
+                        // What the selected mode shows, so the name alone is enough.
+                        const char* hint = mode == 1
+                            ? tr("Rings and spokes of the sections")
+                            : (mode == 2 ? tr("One filled, triangulated surface")
+                                         : tr("Radial profiles, coloured by radius"));
+                        ImGui::TextDisabled("%s", hint);
+                    }
+
+                    ImGui::EndMenu();
+                    break;
+                }
+                case Item::Colormap: {
+                    if (!ImGui::BeginMenu(colormapLabel.c_str())) break;
+                    for (int i = 0; i < IM_ARRAYSIZE(kColormapNames); ++i) {
+                        if (ImGui::MenuItem(kColormapNames[i], nullptr, *colormapIdx == i)) {
+                            *colormapIdx = i;
+                        }
+                    }
+                    ImGui::EndMenu();
+                    break;
+                }
+                case Item::ResetZoom:
+                    ImGuiUtils::ResetZoomMenuItem(plotStorage);
+                    break;
+                case Item::CopyData:
+                    ImGuiUtils::CopyDataMenuItem(plotStorage);
+                    break;
+                case Item::CopyImage:
+                    ImGuiUtils::CopyImageMenuItem(plotStorage);
+                    break;
+                case Item::SaveImage:
+                    ImGuiUtils::SaveImageMenu(plotStorage);
+                    break;
+            }
+        };
+
+        std::vector<float> widths;
+        widths.reserve(entries.size());
+        for (const auto& entry : entries) {
+            widths.push_back(ImGui::CalcTextSize(entry.label->c_str()).x);
+        }
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float spacing = style.ItemSpacing.x * 2.0f;
+        const float overflowWidth = ImGui::CalcTextSize(ICON_FA_ELLIPSIS_VERTICAL).x;
+        const size_t visible = gui::visibleMenuBarItems(
+            widths, ImGui::GetContentRegionAvail().x, overflowWidth, spacing);
+        for (size_t i = 0; i < visible; ++i) {
+            drawItem(entries[i].item);
+        }
+        if (visible < entries.size()) {
+            const std::string overflowLabel = std::string{ICON_FA_ELLIPSIS_VERTICAL "##ToolbarOverflow"};
+            if (ImGui::BeginMenu(overflowLabel.c_str())) {
+                for (size_t i = visible; i < entries.size(); ++i) {
+                    drawItem(entries[i].item);
                 }
                 ImGui::EndMenu();
             }
         }
 
-        ImGuiUtils::ResetZoomMenuItem();
-        ImGuiUtils::CopyDataMenuItem();
-        ImGuiUtils::SaveImageMenu();
-
         ImGui::EndMenuBar();
     }
 
-    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const app::models::SurfaceData& surface, const ImVec2& size) {
+    void SurfaceProfileService::renderSurfaceProfilePlot(const char* plotLabel, const char* caption,
+                                                         const app::models::SurfaceData& surface,
+                                                         const app::services::AxisUnits& units, const ImVec2& size) {
         if (surface.sagDataPoints.empty()) return;
 
         auto [x_vals, y_vals] = app::services::extractSagCoordinates(surface);
@@ -158,7 +252,6 @@ namespace gui {
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 
@@ -177,39 +270,55 @@ namespace gui {
         }
         if (plotRequest == ImGuiUtils::kPlotRequestCopy) {
             ImGui::SetClipboardText(surfaceSeriesCsv(x_scaled, y_scaled).c_str());
-            notify::copied("surface profile data (CSV)");
+            notify::copied(tr("surface profile data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
                               std::format("Sag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            // Plots are requested with size (-1,-1) ("fill the area"), so the
-            // effective frame size is only known here. Save Image uses it as
-            // the 1x baseline for resolution and aspect lock.
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "sag", surface, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
-                                         ImGuiUtils::PlotExportResolution());
-            }
-            ImPlot::PlotLine("Surface", x_scaled.data(), y_scaled.data(), x_scaled.size(),
+            ImPlot::PlotLine(tr("Surface"), x_scaled.data(), y_scaled.data(), x_scaled.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            // Caption under the X axis names the chart; the export crop covers
+            // the whole card (plot frame + caption strip).
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "sag", surface, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 
-    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const app::models::SurfaceData& nominal, const app::models::SurfaceData& toleranced, const ImVec2& size) {
+    void SurfaceProfileService::renderProfileComparisonPlot(const char* plotLabel, const char* caption,
+                                                            const app::models::SurfaceData& nominal,
+                                                            const app::models::SurfaceData& toleranced,
+                                                            const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
         auto [x_tol, y_tol] = app::services::extractSagCoordinates(toleranced);
         const bool showGrid = m_settingsManager ? m_settingsManager->showGridByDefault() : true;
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 
@@ -232,31 +341,49 @@ namespace gui {
             std::string csv = labelledSeriesCsv("Nominal", x_nom_s, y_nom_s)
                             + labelledSeriesCsv("Toleranced", x_tol_s, y_tol_s);
             ImGui::SetClipboardText(csv.c_str());
-            notify::copied("profile comparison data (CSV)");
+            notify::copied(tr("profile comparison data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
                               std::format("Sag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "compare", nominal, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
-                                         ImGuiUtils::PlotExportResolution());
-            }
-            ImPlot::PlotLine("Nominal", x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
+            ImPlot::PlotLine(tr("Nominal"), x_nom_s.data(), y_nom_s.data(), x_nom_s.size(),
                              buildLineSpec(lineWeight, markerSize));
-            ImPlot::PlotLine("Toleranced", x_tol_s.data(), y_tol_s.data(), x_tol_s.size(),
+            ImPlot::PlotLine(tr("Toleranced"), x_tol_s.data(), y_tol_s.data(), x_tol_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "compare", nominal, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 
-    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const app::models::SurfaceData& nominal, const app::models::SurfaceData& toleranced, const ImVec2& size) {
+    void SurfaceProfileService::renderProfileDeviationPlot(const char* plotLabel, const char* caption,
+                                                           const app::models::SurfaceData& nominal,
+                                                           const app::models::SurfaceData& toleranced,
+                                                           const app::services::AxisUnits& units, const ImVec2& size) {
         auto [x_nom, y_nom] = app::services::extractSagCoordinates(nominal);
         auto [x_tol, y_tol] = app::services::extractSagCoordinates(toleranced);
 
@@ -271,7 +398,6 @@ namespace gui {
         const float lineWeight = m_settingsManager ? m_settingsManager->plotLineWeight() : 1.0f;
         const float markerSize = m_settingsManager ? m_settingsManager->plotMarkerSize() : 4.0f;
 
-        const app::services::AxisUnits& units = m_windowState.units;
         double scaleX = gui::unitScaleFactor(units.x);
         double scaleY = gui::unitScaleFactor(units.y);
 
@@ -287,25 +413,40 @@ namespace gui {
         }
         if (plotRequest == ImGuiUtils::kPlotRequestCopy) {
             ImGui::SetClipboardText(labelledSeriesCsv("Deviation", x_s, y_s).c_str());
-            notify::copied("deviation data (CSV)");
+            notify::copied(tr("deviation data (CSV)"));
         }
 
-        if (ImPlot::BeginPlot(plotLabel, size)) {
+        ImGuiUtils::DrawPlotCard(ImGui::GetCursorScreenPos(), ImGuiUtils::PlotTotalSize(size));
+        ImPlot::PushStyleColor(ImPlotCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+        if (ImPlot::BeginPlot(plotLabel, ImGuiUtils::PlotSizeWithCaption(size))) {
+            const ImVec2 framePos = ImGui::GetItemRectMin();
+            const ImVec2 frameSize = ImGui::GetItemRectSize();
             const char* unitX = gui::displayUnitName(units.x);
             const char* unitY = gui::displayUnitName(units.y);
             ImPlot::SetupAxes(std::format("X ({})", unitX).c_str(),
                               std::format("ΔSag ({})", unitY).c_str(),
                               axisFlagsForGrid(showGrid), axisFlagsForGrid(showGrid));
             ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Outside);
-            ImGuiUtils::SetPlotFrameSize(ImPlot::GetPlotSize());
-            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
-                plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
-                                         ImPlot::GetPlotPos(), ImPlot::GetPlotSize(),
-                                         ImGuiUtils::PlotExportResolution());
-            }
-            ImPlot::PlotLine("Deviation", x_s.data(), y_s.data(), x_s.size(),
+            ImPlot::PlotLine(tr("Deviation"), x_s.data(), y_s.data(), x_s.size(),
                              buildLineSpec(lineWeight, markerSize));
             ImPlot::EndPlot();
+
+            ImVec2 capturePos, captureSize;
+            ImGuiUtils::DrawPlotCaption(caption, framePos, frameSize, capturePos, captureSize);
+            ImGuiUtils::SetPlotFrameSize(captureSize);
+            if (plotRequest == ImGuiUtils::kPlotRequestSaveImage) {
+                plot_export::requestSave(m_logger, "dev", nominal, ImGui::GetWindowDrawList(),
+                                         capturePos, captureSize,
+                                         ImGuiUtils::PlotExportResolution());
+            }
+            if (plotRequest == ImGuiUtils::kPlotRequestCopyImage) {
+                plot_export::requestCopyToClipboard(m_logger, ImGui::GetWindowDrawList(),
+                                                    capturePos, captureSize,
+                                                    ImGuiUtils::PlotExportResolution());
+            }
         }
+        ImGui::PopStyleColor();
+        ImPlot::PopStyleColor();
     }
 }

@@ -75,3 +75,53 @@ TEST(PlotImageExport, FlipRowsIgnoresDegenerateInput) {
     gui::plot_export::flipRows(tooSmall, 1, 4);
     EXPECT_EQ(tooSmall, (std::vector<unsigned char>{1, 2, 3, 4}));
 }
+
+TEST(PlotImageExport, ClipboardDibHasHeaderAndBgrPixel) {
+    const std::vector<unsigned char> rgba = {10, 20, 30, 255};
+    const auto dib = gui::plot_export::buildClipboardDib(rgba, 1, 1);
+    ASSERT_EQ(dib.size(), 44u);
+    auto u32 = [&dib](size_t at) -> uint32_t {
+        return static_cast<uint32_t>(dib[at]) |
+               (static_cast<uint32_t>(dib[at + 1]) << 8) |
+               (static_cast<uint32_t>(dib[at + 2]) << 16) |
+               (static_cast<uint32_t>(dib[at + 3]) << 24);
+    };
+    EXPECT_EQ(u32(0), 40u);
+    EXPECT_EQ(u32(4), 1u);
+    EXPECT_EQ(u32(8), 1u);
+    EXPECT_EQ(dib[12], 1);   // planes
+    EXPECT_EQ(dib[14], 24);  // bpp
+    EXPECT_EQ(u32(16), 0u);  // BI_RGB
+    EXPECT_EQ(u32(20), 4u);  // row padded to 4 bytes
+    EXPECT_EQ(dib[40], 30);
+    EXPECT_EQ(dib[41], 20);
+    EXPECT_EQ(dib[42], 10);
+    EXPECT_EQ(dib[43], 0);
+}
+
+TEST(PlotImageExport, ClipboardDibStoresRowsBottomUpWithPadding) {
+    // 2x2 top-down RGBA: top row red, bottom row green.
+    const std::vector<unsigned char> rgba = {
+        255, 0, 0, 255,   255, 0, 0, 255,
+        0, 255, 0, 255,   0, 255, 0, 255,
+    };
+    const auto dib = gui::plot_export::buildClipboardDib(rgba, 2, 2);
+    // 40-byte header + 2 rows of 8 bytes (6 pixel + 2 padding).
+    ASSERT_EQ(dib.size(), 56u);
+    // Bottom-up: first stored row is the bottom (green) row.
+    EXPECT_EQ(dib[40], 0);
+    EXPECT_EQ(dib[41], 255);
+    EXPECT_EQ(dib[42], 0);
+    EXPECT_EQ(dib[46], 0);
+    EXPECT_EQ(dib[47], 0);
+    // Second stored row is the top (red) row.
+    EXPECT_EQ(dib[48], 0);
+    EXPECT_EQ(dib[49], 0);
+    EXPECT_EQ(dib[50], 255);
+}
+
+TEST(PlotImageExport, ClipboardDibRejectsBadInput) {
+    EXPECT_TRUE(gui::plot_export::buildClipboardDib({}, 0, 1).empty());
+    EXPECT_TRUE(gui::plot_export::buildClipboardDib({}, 1, 0).empty());
+    EXPECT_TRUE(gui::plot_export::buildClipboardDib({1, 2, 3, 4}, 2, 2).empty());
+}

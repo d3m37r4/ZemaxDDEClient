@@ -6,7 +6,7 @@
 [![EN](https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7%20EN-inactive?style=flat-square)](README.md#en)
 [![RU](https://img.shields.io/badge/%F0%9F%87%B7%F0%9F%87%BA%20RU-blue?style=flat-square)](#ru)
 
-[![Latest Release](https://img.shields.io/github/v/release/d3m37r4/ZemaxDDEClient?include_prereleases&style=flat-square&color=blue)](https://github.com/d3m37r4/ZemaxDDEClient/releases)
+[![Latest Beta](https://img.shields.io/github/v/release/d3m37r4/ZemaxDDEClient?include_prereleases&label=beta&style=flat-square&color=blue)](https://github.com/d3m37r4/ZemaxDDEClient/releases)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078d7.svg?style=flat-square)](https://en.wikipedia.org/wiki/Microsoft_Windows)
 [![Build Test](https://img.shields.io/github/actions/workflow/status/d3m37r4/ZemaxDDEClient/ci.yml?branch=main&style=flat-square&label=build%20test)](https://github.com/d3m37r4/ZemaxDDEClient/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/d3m37r4/ZemaxDDEClient?style=flat-square)](https://github.com/d3m37r4/ZemaxDDEClient/blob/main/LICENSE)
@@ -126,6 +126,11 @@ Zemax реализует интерфейс DDE-сервера, что даёт 
    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
    cmake --build build
    ```
+
+## 🌐 Локализация
+Интерфейс доступен на **русском** и **английском** языках.
+
+Переводы хранятся в каталогах формата i18n в [`src/locales/`](src/locales). Каталоги вшиты в исполняемый файл как ресурс (RCDATA) и при первом запуске извлекаются в `%LOCALAPPDATA%\ZemaxDDEClient\locales\`. Этот файл можно редактировать под себя — при обновлениях он не перезаписывается.
 
 ## 📄 Лицензия
 Проект распространяется под лицензией [MIT](https://github.com/d3m37r4/ZemaxDDEClient/blob/main/LICENSE).

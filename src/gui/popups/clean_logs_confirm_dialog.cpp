@@ -3,8 +3,11 @@
 #include "gui/constants.h"
 #include "gui/imgui_utils.h"
 #include "gui/theme_manager.h"
+#include "i18n/translator.h"
 #include "assets/icons/fa/IconsFontAwesome6.h"
 #include "lib/imgui/imgui.h"
+
+using i18n::tr;
 
 namespace gui {
 
@@ -21,15 +24,17 @@ namespace gui {
     void CleanLogsConfirmDialog::render() {
         if (!m_confirm) return;
 
-        if (m_open && !ImGui::IsPopupOpen(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME)) {
-            ImGui::OpenPopup(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME);
+        // The popup name doubles as its title: tr() at every open/check/begin
+        // point so the ID matches within a frame on both languages.
+        if (m_open && !ImGui::IsPopupOpen(tr(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME))) {
+            ImGui::OpenPopup(tr(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME));
         }
 
         ImGuiUtils::CenterNextWindow();
         ImGuiUtils::SetDpiScaledWindowConstraints(CLEAN_LOG_FILES_CONFIRM_POPUP_MIN_SIZE.x, CLEAN_LOG_FILES_CONFIRM_POPUP_MIN_SIZE.y);
         ImGuiUtils::SetDpiScaledWindowSize(CLEAN_LOG_FILES_CONFIRM_POPUP_DEFAULT_SIZE);
 
-        if (!ImGuiUtils::BeginPopupModalEx(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME, &m_confirm,
+        if (!ImGuiUtils::BeginPopupModalEx(tr(CLEAN_LOG_FILES_CONFIRM_POPUP_NAME), &m_confirm,
                                     ImGuiWindowFlags_NoCollapse)) {
             return;
         }
@@ -37,7 +42,7 @@ namespace gui {
         ImGui::BeginChild("##clean_logs_confirm_body",
                           ImVec2(0, -ImGui::GetFrameHeightWithSpacing()),
                           ImGuiChildFlags_Borders);
-        ImGui::TextWrapped("%s", "This will delete all log files except the currently active log.");
+        ImGui::TextWrapped("%s", tr("This will delete all log files except the currently active log."));
         ImGui::EndChild();
 
         float cancelBtnW = ImGuiUtils::DpiScale(BASE_POPUP_BUTTON_WIDTH);
@@ -45,7 +50,9 @@ namespace gui {
         const float totalW = cancelBtnW + cleanBtnW + ImGui::GetStyle().ItemSpacing.x;
         ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - totalW) * 0.5f);
 
-        if (ImGui::Button(ICON_FA_XMARK " Cancel", ImVec2(cancelBtnW, 0))) {
+        // The icon stays outside the translation key.
+        const std::string cancelLabel = std::string{ICON_FA_XMARK " "} + tr("Cancel");
+        if (ImGui::Button(cancelLabel.c_str(), ImVec2(cancelBtnW, 0))) {
             close();
         }
 
@@ -56,7 +63,8 @@ namespace gui {
             ImGuiUtils::PushFilledButton(sem.dangerButton, sem.dangerButtonHover, sem.dangerButtonActive, sem.onAccent);
         }
 
-        if (ImGui::Button(ICON_FA_BROOM " Clean", ImVec2(cleanBtnW, 0))) {
+        const std::string cleanLabel = std::string{ICON_FA_BROOM " "} + tr("Clean");
+        if (ImGui::Button(cleanLabel.c_str(), ImVec2(cleanBtnW, 0))) {
             if (m_onConfirm) m_onConfirm();
             close();
         }

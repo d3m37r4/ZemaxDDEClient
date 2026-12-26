@@ -17,6 +17,7 @@
 #include "app/config_path.h"
 #include "dde/dde_connection_manager.h"
 #include "dde/utils.h"
+#include "i18n/translator.h"
 #include "windows_dockable/dde_status.h"
 #include "logger/logger.h"
 
@@ -24,23 +25,32 @@
 #include "test_engine/test_engine.h"
 #endif
 
+using i18n::tr;
+using i18n::trFormat;
+using i18n::trFormatPlural;
+
 namespace gui {
 namespace {
     // Welcome card texts: single source for the metrics helper and the
-    // content renderer.
+    // content renderer. The English source doubles as the translation key;
+    // the button label is rebuilt per call so measure and render see the
+    // same text within a frame (the icon prefix stays outside the key).
     constexpr const char* kWelcomeTitle = "Welcome to ZemaxDDEClient";
     constexpr const char* kWelcomeHint1 = "Start Zemax, then connect to the DDE server.";
     constexpr const char* kWelcomeHint2 = "Also in the menu: DDE > Connect to Zemax... (Ctrl+Shift+C).";
-    constexpr const char* kWelcomeButton = ICON_FA_PLUG " Connect to Zemax...";
+
+    std::string welcomeButtonLabel() {
+        return std::string{ICON_FA_PLUG " "} + tr("Connect to Zemax...");
+    }
 
     // "[Slot N]" suffix for detached plot titles: which DDE connection slot
     // supplied the plotted data. Two different contributors sort and join
     // with "+"; unknown slots (-1) produce no tag.
     std::string slotTag(int a, int b = -1) {
         if (a < 0 && b < 0) return {};
-        if (a < 0) return std::format(" [Slot {}]", b);
-        if (b < 0 || b == a) return std::format(" [Slot {}]", a);
-        return std::format(" [Slot {}+{}]", std::min(a, b), std::max(a, b));
+        if (a < 0) return trFormat(" [Slot {}]", b);
+        if (b < 0 || b == a) return trFormat(" [Slot {}]", a);
+        return trFormat(" [Slot {}+{}]", std::min(a, b), std::max(a, b));
     }
 } // namespace
 
@@ -118,6 +128,7 @@ namespace {
     m_preferencesDialog->setThemeManager(&m_graphics.getThemeManager());
     m_settingsManager->setUpdateChecker(m_updateChecker.get());
     m_settingsManager->setLogger(&m_logger);
+    m_updateChecker->setLogger(&m_logger);
     m_settingsManager->setMapService(m_irregularityMapService.get());
 
     // GetRefresh reported a model Zemax cannot update: the calculation was not
@@ -127,7 +138,7 @@ namespace {
         if (m_refreshFailedDialog) {
             m_refreshFailedDialog->requestOpen(reason);
         }
-        notify::error("Zemax could not update the system");
+        notify::error(tr("Zemax could not update the system"));
     };
     m_profileService->onUpdateFailed = onUpdateFailed;
     m_irregularityMapService->onUpdateFailed = onUpdateFailed;
@@ -222,8 +233,7 @@ void GuiManager::render() {
         m_pWndMgr->RenderAll();
     }
 
-    auto& profileUnits = m_profileService->m_windowState.units;
-    auto& mapUnits = m_irregularityMapService->m_windowState.units;
+    auto& profileState = m_profileService->m_windowState;
 
     {
         auto& tolSurface = m_profileService->m_tolerancedSurfaceData;
@@ -231,44 +241,58 @@ void GuiManager::render() {
 
         if (m_profileService->m_showTolerancedProfileWindow) {
             if (tolSurface.isValid()) {
-                std::string title = std::format("Toleranced Surface Profile ({}°, {} pts){}",
+                const auto sampling = static_cast<long long>(tolSurface.sampling);
+                std::string title = trFormatPlural(sampling,
+                    "Toleranced Surface Profile ({}°, {} pt){}",
+                    "Toleranced Surface Profile ({}°, {} pts){}",
                     tolSurface.angle, tolSurface.sampling, slotTag(tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showTolerancedProfileWindow, "plot:ShowTolerancedProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot("Toleranced", tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.tolerancedUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderSurfaceProfilePlot("##TolerancedProfile", title.c_str(),
+                                                               tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
 
         if (m_profileService->m_showNominalProfileWindow) {
             if (nomSurface.isValid()) {
-                std::string title = std::format("Nominal Surface Profile ({}°, {} pts){}",
+                const auto sampling = static_cast<long long>(nomSurface.sampling);
+                std::string title = trFormatPlural(sampling,
+                    "Nominal Surface Profile ({}°, {} pt){}",
+                    "Nominal Surface Profile ({}°, {} pts){}",
                     nomSurface.angle, nomSurface.sampling, slotTag(nomSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showNominalProfileWindow, "plot:ShowNominalProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderSurfaceProfilePlot("Nominal", nomSurface, ImVec2(-1, -1));
+                    auto& units = profileState.nominalUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderSurfaceProfilePlot("##NominalProfile", title.c_str(),
+                                                               nomSurface, units, ImVec2(-1, -1));
                 });
             }
         }
 
         if (m_profileService->m_showComparisonProfileWindow) {
             if (nomSurface.isValid() && tolSurface.isValid()) {
-                std::string title = std::format("Surface Profile Comparison{}",
+                std::string title = trFormat("Surface Profile Comparison{}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showComparisonProfileWindow, "plot:ShowComparisonProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", nomSurface, tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.comparisonUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderProfileComparisonPlot("##DetachedProfiles", title.c_str(),
+                                                                  nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
 
         if (m_profileService->m_showDeviationProfileWindow) {
             if (nomSurface.isValid() && tolSurface.isValid()) {
-                std::string title = std::format("Surface Profile Irregularity (PV){}",
+                std::string title = trFormat("Surface Profile Irregularity (PV){}",
                     slotTag(nomSurface.sourceSlot, tolSurface.sourceSlot));
                 renderToolbarWindow(title.c_str(), &m_profileService->m_showDeviationProfileWindow, "plot:ShowDeviationProfileWindow", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", nomSurface, tolSurface, ImVec2(-1, -1));
+                    auto& units = profileState.deviationUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderProfileDeviationPlot("##DetachedDeviation", title.c_str(),
+                                                                 nomSurface, tolSurface, units, ImVec2(-1, -1));
                 });
             }
         }
@@ -279,14 +303,16 @@ void GuiManager::render() {
 
         if (mapService->m_showTolerancedSurfaceMap) {
             if (mapService->hasData()) {
-                std::string title = std::format("Surface Irregularity Map 3D{}",
+                std::string title = trFormat("Surface Map 3D{}",
                     slotTag(mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showTolerancedSurfaceMap, "plot:ShowTolerancedSurfaceMap", [&]() {
-                    m_profileService->renderToolbar(mapUnits, true,
+                    auto& units = mapService->m_windowState.surfaceUnits;
+                    m_profileService->renderToolbar(units, true,
                         &mapService->m_windowState.selectedColormapSurface,
                         &mapService->m_windowState.highlightWorstSurface,
-                        mapService->m_windowState.worstColorSurface);
-                    mapService->renderSurfacePlotLines(ImVec2(-1, -1));
+                        mapService->m_windowState.worstColorSurface,
+                        &mapService->m_windowState.renderModeSurface);
+                    mapService->renderSurfacePlotLines(ImVec2(-1, -1), units, title.c_str());
                 });
             } else {
                 mapService->m_showTolerancedSurfaceMap = false;
@@ -295,15 +321,17 @@ void GuiManager::render() {
 
         if (mapService->m_showDeviationSurfaceMap) {
             if (mapService->hasData() && mapService->m_nominalSurfaceData.isValid()) {
-                std::string title = std::format("Surface Irregularity Map 3D Deviation{}",
+                std::string title = trFormat("Surface Deviation Map 3D{}",
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->getProfiles().front().sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showDeviationSurfaceMap, "plot:ShowDeviationSurfaceMap", [&]() {
-                    m_profileService->renderToolbar(mapUnits, true,
+                    auto& units = mapService->m_windowState.deviationUnits;
+                    m_profileService->renderToolbar(units, true,
                         &mapService->m_windowState.selectedColormapDeviation,
                         &mapService->m_windowState.highlightWorstDeviation,
-                        mapService->m_windowState.worstColorDeviation);
-                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1));
+                        mapService->m_windowState.worstColorDeviation,
+                        &mapService->m_windowState.renderModeDeviation);
+                    mapService->renderDeviationSurfacePlotLines(ImVec2(-1, -1), units, title.c_str());
                 });
             } else {
                 mapService->m_showDeviationSurfaceMap = false;
@@ -312,13 +340,19 @@ void GuiManager::render() {
 
         if (mapService->m_showWorstSectionProfile) {
             if (mapService->m_worstProfileData.isValid()) {
-                std::string title = std::format("Worst Section Profile{}",
+                std::string title = trFormat("Worst Section Profile{}",
                     slotTag(mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionProfile, "plot:ShowWorstSectionProfile", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
+                    auto& units = profileState.worstProfileUnits;
+                    m_profileService->renderToolbar(units, false);
                     auto& wp = mapService->m_worstProfileData;
-                    std::string title = std::format("Worst Section ({}°, {} pts)", wp.angle, wp.sampling);
-                    m_profileService->renderSurfaceProfilePlot(title.c_str(), wp, ImVec2(-1, -1));
+                    const auto sampling = static_cast<long long>(wp.sampling);
+                    std::string caption = trFormatPlural(sampling,
+                        "Worst Section ({}°, {} pt)",
+                        "Worst Section ({}°, {} pts)",
+                        wp.angle, wp.sampling) + slotTag(wp.sourceSlot);
+                    m_profileService->renderSurfaceProfilePlot("##WorstSectionProfile", caption.c_str(),
+                                                               wp, units, ImVec2(-1, -1));
                 });
             } else {
                 mapService->m_showWorstSectionProfile = false;
@@ -328,14 +362,15 @@ void GuiManager::render() {
         if (mapService->m_showWorstSectionDeviation) {
             if (mapService->m_worstProfileData.isValid()
                 && mapService->m_nominalSurfaceData.isValid()) {
-                std::string title = std::format("Worst Section Deviation{}",
+                std::string title = trFormat("Worst Section Deviation{}",
                     slotTag(mapService->m_nominalSurfaceData.sourceSlot,
                         mapService->m_worstProfileData.sourceSlot));
                 renderToolbarWindow(title.c_str(), &mapService->m_showWorstSectionDeviation, "plot:ShowWorstSectionDeviation", [&]() {
-                    m_profileService->renderToolbar(profileUnits, false);
-                    m_profileService->renderProfileDeviationPlot("##WorstDeviation",
+                    auto& units = profileState.worstDeviationUnits;
+                    m_profileService->renderToolbar(units, false);
+                    m_profileService->renderProfileDeviationPlot("##WorstDeviation", title.c_str(),
                         mapService->m_nominalSurfaceData,
-                        mapService->m_worstProfileData, ImVec2(-1, -1));
+                        mapService->m_worstProfileData, units, ImVec2(-1, -1));
                 });
             } else {
                 mapService->m_showWorstSectionDeviation = false;
@@ -371,12 +406,13 @@ void GuiManager::render() {
                     title = ZemaxDDE::wstring_to_utf8(conn->serverTitle);
                 }
             }
-            notify::success(title.empty() ? "Connected to Zemax"
-                                          : std::format("Connected to \"{}\"", title));
+            notify::success(title.empty()
+                ? std::string{tr("Connected to Zemax")}
+                : trFormat("Connected to \"{}\"", title));
         } else if (!lossPending) {
             // A user-initiated disconnect is a normal action, not a warning; an
             // unexpected loss already reported an error toast in the popup path.
-            notify::info("Disconnected from Zemax");
+            notify::info(tr("Disconnected from Zemax"));
         }
     }
 
@@ -407,9 +443,9 @@ void GuiManager::setWindowManager(DockableWindowsManager* wndMgr) {
                 return;
             }
             if (gui::layout::saveDefaultLayout(layoutPath, *m_pWndMgr)) {
-                notify::success("Default layout saved");
+                notify::success(tr("Default layout saved"));
             } else {
-                notify::error("Failed to save the default layout");
+                notify::error(tr("Failed to save the default layout"));
             }
         },
         [this]() {
@@ -417,7 +453,7 @@ void GuiManager::setWindowManager(DockableWindowsManager* wndMgr) {
                 return;
             }
             gui::layout::resetToFactoryLayout(*m_pWndMgr);
-            notify::info("Layout reset to factory defaults");
+            notify::info(tr("Layout reset to factory defaults"));
         });
 }
 
@@ -465,8 +501,9 @@ void GuiManager::renderConnectionLostPopup() {
         m_ddeConnectionManager->clearConnectionLost();
         m_connectionLostDialog->open(reason);
         // Report the loss here, while the reason is still available: the state
-        // transition below sees the already-cleared flag.
-        notify::error(std::format("Connection lost: {}", reason));
+        // transition below sees the already-cleared flag. The reason is an
+        // English key from the DDE layer; translate it at the point of display.
+        notify::error(trFormat("Connection lost: {}", tr(reason.c_str())));
     }
 
     if (m_connectionLostDialog) {
@@ -503,13 +540,13 @@ void GuiManager::measureWelcome(WelcomeMetrics& m) const {
     m.wrap = ImGuiUtils::DpiScale(WELCOME_HINT_WRAP_WIDTH);
     m.gap = ImGuiUtils::DpiScale(WELCOME_ROW_GAP);
     m.icon = font->CalcTextSizeA(iconFont, FLT_MAX, 0.0f, ICON_FA_PLUG);
-    m.title = font->CalcTextSizeA(baseFont, FLT_MAX, 0.0f, kWelcomeTitle);
+    m.title = font->CalcTextSizeA(baseFont, FLT_MAX, 0.0f, tr(kWelcomeTitle));
     // Same measurement call chain as the TextUnformatted rendering below
     // (ImFontCalcTextSizeEx with a wrap width) so the rows center on what is
     // actually drawn.
-    m.hint1 = ImGui::CalcTextSize(kWelcomeHint1, nullptr, false, m.wrap);
-    m.hint2 = ImGui::CalcTextSize(kWelcomeHint2, nullptr, false, m.wrap);
-    m.button = ImVec2(ImGui::CalcTextSize(kWelcomeButton).x + ImGui::GetStyle().FramePadding.x * 2.0f,
+    m.hint1 = ImGui::CalcTextSize(tr(kWelcomeHint1), nullptr, false, m.wrap);
+    m.hint2 = ImGui::CalcTextSize(tr(kWelcomeHint2), nullptr, false, m.wrap);
+    m.button = ImVec2(ImGui::CalcTextSize(welcomeButtonLabel().c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f,
                       ImGui::GetFrameHeight());
 }
 
@@ -539,7 +576,7 @@ void GuiManager::renderWelcomeContent() {
     y += m.icon.y + m.gap;
 
     ImGui::SetCursorScreenPos(ImVec2(centerX - m.title.x * 0.5f, y));
-    ImGui::TextUnformatted(kWelcomeTitle);
+    ImGui::TextUnformatted(tr(kWelcomeTitle));
     y += m.title.y + m.gap;
 
     // Hint rows are centered independently (each on the card axis) instead of
@@ -554,14 +591,15 @@ void GuiManager::renderWelcomeContent() {
         ImGui::PopTextWrapPos();
         y += size.y + m.gap;
     };
-    renderHintRow(kWelcomeHint1, m.hint1);
-    renderHintRow(kWelcomeHint2, m.hint2);
+    renderHintRow(tr(kWelcomeHint1), m.hint1);
+    renderHintRow(tr(kWelcomeHint2), m.hint2);
     ImGui::PopStyleColor();
 
     ImGui::SetCursorScreenPos(ImVec2(centerX - m.button.x * 0.5f, y));
     ImGuiUtils::PushFilledButton(sem.successButton, sem.successButtonHover,
                                  sem.successButtonActive, sem.onAccent);
-    if (ImGui::Button(kWelcomeButton, m.button)) {
+    const std::string buttonLabel = welcomeButtonLabel();
+    if (ImGui::Button(buttonLabel.c_str(), m.button)) {
         openDdeConnect();
     }
     ImGuiUtils::PopFilledButton();

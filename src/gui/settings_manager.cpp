@@ -3,10 +3,13 @@
 #include <format>
 
 #include "app/config_path.h"
+#include "i18n/locale_pack.h"
+#include "i18n/translator.h"
 #include "lib/implot/implot.h"
 #include "logger/logger.h"
 
 #include "dde/dde_connection_manager.h"
+#include "dde/utils.h"
 #include "gui/graphics_backend.h"
 #include "gui/popups/update_checker.h"
 #include "gui/surface_irregularity_map_service.h"
@@ -43,6 +46,7 @@ namespace gui {
 
     void SettingsManager::apply(const app::AppSettings& settings) {
         applyTheme(settings.appearance);
+        applyLanguage(settings.appearance);
         applyDDE(settings.dde);
         applyPlot(settings.plot);
         applyMap(settings.map);
@@ -57,6 +61,7 @@ namespace gui {
         // effect when the resolved theme is unchanged (startup, Cancel).
         if (m_graphicsBackend) {
             m_graphicsBackend->setFontScale(appearance.fontScale);
+            m_graphicsBackend->setFontPath(appearance.fontPath);
         }
         if (!m_themeManager) return;
 
@@ -77,6 +82,34 @@ namespace gui {
         if (m_logger) {
             m_logger->addLog(std::format("[SETTINGS] Theme changed → {} (mode: {})",
                 m_themeManager->currentThemeName(), themeModeToString(appearance.themeMode)));
+        }
+    }
+
+    void SettingsManager::applyLanguage(const app::AppearanceSettings& appearance) {
+        wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = {};
+        const int len = GetUserDefaultLocaleName(localeName, LOCALE_NAME_MAX_LENGTH);
+        const std::string systemLocale =
+            (len > 0) ? ZemaxDDE::wstring_to_utf8(localeName) : std::string{};
+
+        const app::Language resolved = app::resolveLanguage(appearance.language, systemLocale);
+        const std::string_view code = (resolved == app::Language::Russian) ? "ru" : "en";
+
+        // loadUser/loadBuiltin keep the previous catalog when the JSON is
+        // empty or broken, so switching languages must pass a valid catalog
+        // explicitly: an empty one ("{}") clears the previous language.
+        auto& tr = i18n::translator();
+        tr.setLanguage(code);
+        std::string userJson = i18n::readUserCatalog(app::getLocalesPath(), code);
+        if (userJson.empty()) userJson = "{}";
+        tr.loadUser(userJson);
+
+        std::string builtinJson = i18n::readLocaleResource(code);
+        if (builtinJson.empty()) builtinJson = "{}";
+        tr.loadBuiltin(builtinJson);
+
+        if (m_logger) {
+            m_logger->addLog(std::format("[SETTINGS] Language changed → {} (mode: {})",
+                code, app::languageToString(appearance.language)));
         }
     }
 
@@ -128,10 +161,21 @@ namespace gui {
         m_updateChecker->setAutoCheckOnStartup(updates.autoCheckOnStartup);
     }
 
-    void SettingsManager::applyLogging(const app::LoggingSettings& logging) {
+    void SettingsManager::applyLogging(const app::LoggingSettings& settings) {
         if (!m_logger) return;
-        m_logger->setEnabled(logging.enableFileLogging);
-        m_logger->setMaxFileSize(static_cast<size_t>(logging.logFileSizeMB) * 1024 * 1024);
+        m_logger->setEnabled(settings.enableFileLogging);
+        m_logger->setMaxFileSize(static_cast<size_t>(settings.logFileSizeMB) * 1024 * 1024);
+
+        // The parameter must not be called "logging": it would hide the
+        // logging:: namespace that carries the record-category bits.
+        std::uint8_t mask = 0;
+        if (settings.recordApp)             mask |= logging::RECORD_APP;
+        if (settings.recordDdeConnection)   mask |= logging::RECORD_DDE_CONNECTION;
+        if (settings.recordDdeTraffic)      mask |= logging::RECORD_DDE_TRAFFIC;
+        if (settings.recordGui)             mask |= logging::RECORD_GUI;
+        if (settings.recordServices)        mask |= logging::RECORD_SERVICES;
+        if (settings.recordSettingsUpdates) mask |= logging::RECORD_SETTINGS_UPDATES;
+        m_logger->setRecordFilters(mask);
     }
 
     bool SettingsManager::loadFromFile() {

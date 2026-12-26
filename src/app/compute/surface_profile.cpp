@@ -8,6 +8,7 @@
 #include "dde/constants.h"
 #include "dde/operation_monitor.h"
 #include "dde/utils.h"
+#include "i18n/translator.h"
 #include "logger/logger.h"
 
 namespace app::compute {
@@ -247,8 +248,10 @@ namespace app::compute {
         }
 
         if (m_uiOpMonitor) {
+            // Shown verbatim in the status-bar progress overlay, so it is
+            // translated here, on the producing side.
             m_uiOpMonitor->reportProgress(m_taskId, 2 + m_sagPointIndex,
-                std::format("Point {}/{}", m_sagPointIndex, m_targetSampling));
+                i18n::trFormat("Point {}/{}", m_sagPointIndex, m_targetSampling));
         }
 
         if (onProgress) {
