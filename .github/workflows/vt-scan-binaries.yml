@@ -3,7 +3,10 @@ name: VirusTotal Scan
 on:
   workflow_call:
     inputs:
-      artifact_name:
+      release_artifact_name:
+        required: true
+        type: string
+      debug_artifact_name:
         required: true
         type: string
     secrets:
@@ -37,17 +40,23 @@ jobs:
       debug_vt_malicious: ${{ steps.out_debug.outputs.malicious }}
       debug_vt_total: ${{ steps.out_debug.outputs.total }}
     steps:
-      - name: Download binaries artifact
+      - name: Download release binary artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name }}
-          path: binaries
+          name: ${{ inputs.release_artifact_name }}
+          path: binaries/release
+
+      - name: Download debug binary artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.debug_artifact_name }}
+          path: binaries/debug
 
       - name: VirusTotal Scan Release
         id: vt_release
         run: |
           $apiKey = "${{ secrets.VIRUSTOTAL_API_KEY }}"
-          $file = Get-ChildItem -Path "binaries/release_exe" -Filter "*.exe" | Select-Object -First 1
+          $file = Get-ChildItem -Path "binaries/release" -Filter "*.exe" -Recurse | Select-Object -First 1
 
           if (-not $file) {
             Write-Error "No release exe found"
@@ -177,7 +186,7 @@ jobs:
         id: vt_debug
         run: |
           $apiKey = "${{ secrets.VIRUSTOTAL_API_KEY }}"
-          $file = Get-ChildItem -Path "binaries/debug_exe" -Filter "*.exe" | Select-Object -First 1
+          $file = Get-ChildItem -Path "binaries/debug" -Filter "*.exe" -Recurse | Select-Object -First 1
 
           if (-not $file) {
             Write-Error "No debug exe found"

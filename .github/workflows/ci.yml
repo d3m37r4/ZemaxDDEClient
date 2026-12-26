@@ -36,8 +36,6 @@ jobs:
   run-tests:
     needs: build-binaries
     uses: ./.github/workflows/run-tests.yml
-    with:
-      artifact_name: binaries-${{ github.sha }}
 
   # Builds the app with the Dear ImGui Test Engine and runs the GUI tests on
   # Mesa llvmpipe (no GPU on the runner). Independent of build-binaries: the
